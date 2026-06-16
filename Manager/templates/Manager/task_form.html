@@ -1,0 +1,69 @@
+<div class="modal-overlay" id="taskModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">تسک جدید</h3>
+                <button class="modal-close" id="closeModalBtn">&times;</button>
+            </div>
+            <form id="taskForm" method="POST">
+                {% csrf_token %}
+                <input type="hidden" id="taskId" value="">
+                
+                <div class="form-group">
+                    <label>عنوان تسک *</label>
+                    {{form.title}}
+                </div>
+
+                <div class="form-group">
+                    <label>توضیحات</label>
+                    {{form.description}}
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>اولویت</label>
+                        {{form.priority}}
+                    </div>
+
+                    <div class="form-group">
+                        <label>تاریخ سررسید</label>
+                       {{form.due_date}}
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>تاریخ شروع</label>
+                        {{form.start_date}}
+                    </div>
+                    <div class="form-group">
+                        <label>تگ‌ها</label>
+                        {{form.tags}}
+                        <small>Ctrl/Cmd + کلیک برای انتخاب چندتایی</small>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="checkbox-wrapper">
+                        <input type="checkbox" id="taskReminderEnabled">
+                        <span>فعال کردن یادآور</span>
+                    </label>
+                </div>
+
+                <div class="form-row" id="reminderFields" style="display: none;">
+                    <div class="form-group">
+                        <label>نوع یادآور</label>
+                        {{form.remider_type}}
+                    </div>
+                    <div class="form-group" id="customReminderDateGroup" style="display: none;">
+                        <label>تاریخ یادآور</label>
+                        {{form.remider_date}}
+                    </div>
+                </div>
+
+                <div class="form-buttons">
+                    <button type="submit" class="btn-submit">💾 ذخیره تسک</button>
+                    <a href="{% url "Manager:dashbord" %}" class="btn-secondary" id="cancelModalBtn">انصراف</a>
+                </div>
+            </form>
+        </div>
+    </div>

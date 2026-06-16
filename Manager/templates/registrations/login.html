@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ورود | TaskFlow</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static "Manager/css/style.css" %}">
+    <style>
+        /* تنظیمات اختصاصی صفحات احراز هویت - هماهنگ با استایل اصلی */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.5;
+            direction: rtl;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-image: radial-gradient(circle at 10% 20%, rgba(139, 92, 246, 0.08) 0%, rgba(0, 0, 0, 0) 50%);
+            padding: 20px;
+        }
+
+        .auth-container {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+        }
+
+        .auth-card {
+            background: var(--bg-secondary);
+            border-radius: 32px;
+            border: 1px solid var(--border);
+            padding: 40px 32px;
+            backdrop-filter: blur(2px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .auth-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5);
+            border-color: var(--accent-purple);
+        }
+
+        .auth-logo {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .auth-logo-icon {
+            width: 60px;
+            height: 60px;
+            background: var(--gradient-1);
+            color: white;
+            font-size: 32px;
+            font-weight: bold;
+            border-radius: 24px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-glow);
+        }
+
+        .auth-logo h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a78bfa, #f472b6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .auth-logo p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .auth-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            text-align: center;
+            letter-spacing: -0.3px;
+        }
+
+        .auth-subtitle {
+            color: var(--text-secondary);
+            text-align: center;
+            margin-bottom: 28px;
+            font-size: 14px;
+        }
+
+        /* استایل فرم‌ها */
+        .input-group {
+            margin-bottom: 24px;
+        }
+
+        .input-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            right: 16px;
+            font-size: 18px;
+            color: var(--text-muted);
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .input-wrapper input,
+        .input-wrapper select,
+        .input-wrapper textarea {
+            width: 100%;
+            padding: 14px 45px 14px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            color: var(--text-primary);
+            font-size: 15px;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        .input-wrapper input:focus {
+            outline: none;
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+        }
+
+        .toggle-password {
+            position: absolute;
+            left: 16px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 18px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            transition: color 0.2s;
+        }
+
+        .toggle-password:hover {
+            color: var(--accent-purple);
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+            font-size: 14px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+
+        .checkbox-label input {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--accent-purple);
+            cursor: pointer;
+        }
+
+        .forgot-link {
+            color: var(--accent-purple);
+            text-decoration: none;
+            font-size: 13px;
+            transition: opacity 0.2s;
+        }
+
+        .forgot-link:hover {
+            text-decoration: underline;
+            opacity: 0.9;
+        }
+
+        .auth-btn {
+            width: 100%;
+            padding: 14px;
+            background: var(--gradient-1);
+            border: none;
+            border-radius: 40px;
+            color: white;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .auth-btn:hover {
+            transform: scale(1.02);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .auth-divider {
+            position: relative;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .auth-divider::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            right: 0;
+            left: 0;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .auth-divider span {
+            background: var(--bg-secondary);
+            padding: 0 16px;
+            position: relative;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .social-buttons {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .social-btn {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 40px;
+            color: var(--text-primary);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .social-btn:hover {
+            background: var(--bg-hover);
+            border-color: var(--accent-purple);
+            transform: translateY(-2px);
+        }
+
+        .auth-footer {
+            text-align: center;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .auth-footer a {
+            color: var(--accent-purple);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .auth-footer a:hover {
+            text-decoration: underline;
+        }
+
+        .alert {
+            padding: 14px 18px;
+            border-radius: 20px;
+            margin-bottom: 24px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .alert-danger {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #f87171;
+        }
+
+        .error-message {
+            color: #f87171;
+            font-size: 12px;
+            margin-top: 6px;
+            padding-right: 12px;
+        }
+
+        /* مودال فراموشی رمز - هماهنگ با مودال‌های اصلی */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border-radius: 28px;
+            width: 90%;
+            max-width: 420px;
+            padding: 32px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h3 {
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 28px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .modal-close:hover {
+            color: var(--accent-red);
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 14px 18px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--accent-purple);
+        }
+
+        .form-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .btn-submit {
+            flex: 1;
+            padding: 12px;
+            background: linear-gradient(135deg, #10b981, #059669);
+            border: none;
+            border-radius: 40px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .btn-secondary {
+            flex: 1;
+            padding: 12px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 40px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        @media (max-width: 500px) {
+            .auth-card {
+                padding: 28px 20px;
+            }
+            .social-buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-logo">
+                <div class="auth-logo-icon">✓</div>
+                <h1>TaskFlow</h1>
+                <p>مدیریت هوشمند کارهای روزانه</p>
+            </div>
+            
+            <h2 class="auth-title">خوش برگشتی! 👋</h2>
+            <p class="auth-subtitle">برای ادامه وارد حساب کاربری خود شوید</p>
+            
+            <form id="loginForm" method="POST" action="">
+                {% csrf_token %}
+                {% if form.errors %}
+                    <div class="alert alert-danger">
+                        نام کاربری یا رمز عبور اشتباه است!
+                    </div>
+                {% endif %}
+                
+                <div class="input-group">
+                    <label class="input-label">نام کاربری یا ایمیل</label>
+                    <div class="input-wrapper">
+                        <span class="input-icon">👤</span>
+                        {{ form.username }}
+                    </div>
+                    <div class="error-message" id="usernameError" style="display: none;"></div>
+                </div>
+                
+                <div class="input-group">
+                    <label class="input-label">رمز عبور</label>
+                    <div class="input-wrapper">
+                        <span class="input-icon">🔒</span>
+                        {{ form.password }}
+                        <button type="button" class="toggle-password" onclick="togglePassword('id_password')">👁️</button>
+                    </div>
+                    <div class="error-message" id="passwordError" style="display: none;"></div>
+                </div>
+                
+                <div class="checkbox-wrapper">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="rememberMe">
+                        <span>مرا به خاطر بسپار</span>
+                    </label>
+                    <a href="#" class="forgot-link" id="forgotPasswordBtn">رمز عبور را فراموش کردی؟</a>
+                </div>
+                
+                <button type="submit" class="auth-btn">ورود به حساب کاربری</button>
+                
+                <div class="auth-divider">
+                    <span>یا ادامه با</span>
+                </div>
+                
+                <div class="social-buttons">
+                    <a href="#" class="social-btn" onclick="socialLogin('google')">
+                        <span>G</span> گوگل
+                    </a>
+                    <a href="#" class="social-btn" onclick="socialLogin('github')">
+                        <span>GH</span> گیت‌هاب
+                    </a>
+                </div>
+                
+                <div class="auth-footer">
+                    حساب کاربری نداری؟ <a href="signup.html">ثبت‌نام کن</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- مودال فراموشی رمز -->
+    <div class="modal-overlay" id="forgotModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>🔐 فراموشی رمز عبور</h3>
+                <button class="modal-close" onclick="closeForgotModal()">&times;</button>
+            </div>
+            <p style="margin-bottom: 20px; color: var(--text-secondary);">
+                ایمیل خود را وارد کنید، لینک بازیابی رمز برای شما ارسال می‌شود.
+            </p>
+            <div class="form-group">
+                <input type="email" id="resetEmail" placeholder="ایمیل خود را وارد کنید">
+            </div>
+            <div class="form-buttons">
+                <button class="btn-submit" onclick="sendResetLink()">ارسال لینک بازیابی</button>
+                <button class="btn-secondary" onclick="closeForgotModal()">انصراف</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // نمایش/مخفی کردن رمز عبور
+        function togglePassword(fieldId) {
+            const field = document.getElementById(fieldId);
+            if (field) {
+                field.type = field.type === "password" ? "text" : "password";
+            }
+        }
+        
+        // مودال فراموشی رمز
+        const forgotBtn = document.getElementById('forgotPasswordBtn');
+        const forgotModal = document.getElementById('forgotModal');
+        
+        if (forgotBtn) {
+            forgotBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                forgotModal.classList.add('active');
+            });
+        }
+        
+        window.closeForgotModal = function() {
+            forgotModal.classList.remove('active');
+        };
+        
+        window.sendResetLink = function() {
+            const email = document.getElementById('resetEmail').value;
+            if (!email) {
+                alert('لطفا ایمیل خود را وارد کنید');
+                return;
+            }
+            // اینجا می‌توانید درخواست AJAX ارسال کنید
+            alert('لینک بازیابی به ایمیل شما ارسال شد (دمو)');
+            closeForgotModal();
+        };
+        
+        window.socialLogin = function(provider) {
+            alert(`ورود با ${provider} در حال پیاده‌سازی است`);
+        };
+        
+        // بستن مودال با کلیک روی overlay
+        forgotModal.addEventListener('click', function(e) {
+            if (e.target === forgotModal) {
+                closeForgotModal();
+            }
+        });
+    </script>
+</body>
+</html>

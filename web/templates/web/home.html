@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+
+
+
+{% block content %}
+<section class="hero-section">
+            <div class="hero-content">
+                <h1 class="hero-title">مدیریت هوشمند کارها،<br>همکاری بی‌دغدغه</h1>
+                <p class="hero-description">
+                    TaskFlow به شما کمک می‌کند تا کارهای روزانه، پروژه‌های تیمی و اهداف شخصی‌تان را 
+                    با طراحی زیبا و امکانات پیشرفته سازماندهی کنید. بهره‌وری خود را چند برابر کنید.
+                </p>
+                <div class="hero-buttons">
+                    <a href="{% url 'Manager:register' %}" class="btn-primary-landing">✨ شروع کنید – رایگان</a>
+                    <a href="#" class="btn-outline" style="border-color: var(--accent-purple);">👀 مشاهده دمو</a>
+                </div>
+                <div class="hero-stats">
+                    <div class="stat-item">
+                        <h3>+۱۰K</h3>
+                        <p>کاربر فعال</p>
+                    </div>
+                    <div class="stat-item">
+                        <h3>+۵۰K</h3>
+                        <p>تسک انجام شده</p>
+                    </div>
+                    <div class="stat-item">
+                        <h3>۹۸٪</h3>
+                        <p>رضایت کاربران</p>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-image">
+                <div class="mockup-ui">
+                    <div class="mockup-task" style="border-right: 3px solid #8b5cf6;">
+                        <span>✅</span> <span style="flex:1">طراحی داشبورد جدید</span> <span style="font-size:12px; color:#a1a1b0;">امروز</span>
+                    </div>
+                    <div class="mockup-task">
+                        <span>⏳</span> <span style="flex:1">بررسی درخواست‌ها</span> <span style="font-size:12px; color:#a1a1b0;">فردا</span>
+                    </div>
+                    <div class="mockup-task">
+                        <span>✔️</span> <span style="flex:1; text-decoration: line-through;">جلسه تیم</span> <span style="font-size:12px; color:#10b981;">تکمیل</span>
+                    </div>
+                    <div style="margin-top:16px; text-align:center;">
+                        <span style="background:#8b5cf6; width:8px; height:8px; display:inline-block; border-radius:50%;"></span>
+                        <span style="background:#ec4899; width:8px; height:8px; display:inline-block; border-radius:50%; margin:0 4px;"></span>
+                        <span style="background:#f59e0b; width:8px; height:8px; display:inline-block; border-radius:50%;"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ویژگی‌ها -->
+        <section class="features-section">
+            <div class="section-badge">چرا TaskMaster ؟</div>
+            <h2 class="section-title">ابزاری کامل برای تیم‌های مدرن</h2>
+            <p class="section-sub">همه چیز برای برنامه‌ریزی، پیگیری و همکاری در یک پلتفرم زیبا و سریع</p>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🎯</div>
+                    <h3 class="feature-title">اولویت‌بندی هوشمند</h3>
+                    <p class="feature-desc">تسک‌ها را با اولویت‌های ۱ تا ۵ دسته‌بندی کنید و روی مهم‌ترین کارها متمرکز شوید.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📅</div>
+                    <h3 class="feature-title">تقویم و یادآور</h3>
+                    <p class="feature-desc">ددلاین‌ها و یادآوری‌های خودکار، هیچوقت هیچ کاری را فراموش نکنید.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🏷️</div>
+                    <h3 class="feature-title">برچسب‌های رنگی</h3>
+                    <p class="feature-desc">تسک‌ها را با تگ‌های دلخواه سازماندهی کنید و سریع فیلتر کنید.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📊</div>
+                    <h3 class="feature-title">گزارشات پیشرفته</h3>
+                    <p class="feature-desc">آمار لحظه‌ای از پیشرفت کارها و بهره‌وری تیم خود دریافت کنید.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🌙</div>
+                    <h3 class="feature-title">حالت تاریک حرفه‌ای</h3>
+                    <p class="feature-desc">طراحی چشم‌نواز با قابلیت تاریک/روشن برای کار طولانی مدت.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔗</div>
+                    <h3 class="feature-title">یکپارچه با ابزارها</h3>
+                    <p class="feature-desc">اتصال به گوگل، گیت‌هاب و سایر سرویس‌های محبوب.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- دعوت به اقدام (CTA) -->
+        <section class="cta-section">
+            <div class="cta-title">همین حالا به جمع کاربران Task Master بپیوندید</div>
+            <p style="color: var(--text-secondary); max-width: 500px; margin: 0 auto;">
+                بدون نیاز به کارت بانکی، به مدت ۱۴ روز رایگان تمام امکانات را امتحان کنید.
+            </p>
+            <a href="{% url 'Manager:register' %}" class="cta-button">ثبت‌نام رایگان ➜</a>
+            <div style="margin-top: 24px;">
+                <a href="{% url 'Manager:login' %}" style="color: var(--accent-purple); text-decoration: none;">قبلاً حساب دارید؟ وارد شوید</a>
+            </div>
+        </section>
+
+
+{% endblock content %}

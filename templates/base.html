@@ -1,0 +1,310 @@
+
+
+<!DOCTYPE html>
+{% load static %}
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow | مدیریت هوشمند کارهای روزانه</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static "Manager/css/style.css" %}">
+    <style>
+        /* تنظیمات اضافی برای صفحه لندینگ - بدون تغییر در استایل اصلی */
+        body {
+            background: var(--bg-primary);
+            overflow-x: hidden;
+        }
+        .landing-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+        /* هدر */
+        .landing-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .logo-icon-large {
+            width: 44px;
+            height: 44px;
+            background: var(--gradient-1);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            font-weight: bold;
+            color: white;
+        }
+        .logo-text {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a78bfa, #f472b6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .header-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            padding: 10px 24px;
+            border-radius: 40px;
+            color: var(--text-primary);
+            font-weight: 500;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-outline:hover {
+            border-color: var(--accent-purple);
+            background: rgba(139, 92, 246, 0.1);
+        }
+        .btn-primary-landing {
+            background: var(--gradient-1);
+            padding: 10px 28px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s;
+            display: inline-block;
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+        }
+        .btn-primary-landing:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(139, 92, 246, 0.4);
+        }
+        /* Hero */
+        .hero-section {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 48px;
+            padding: 80px 0 60px;
+            flex-wrap: wrap;
+        }
+        .hero-content {
+            flex: 1;
+            min-width: 280px;
+        }
+        .hero-badge {
+            background: rgba(139, 92, 246, 0.15);
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 40px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #a78bfa;
+            margin-bottom: 20px;
+        }
+        .hero-title {
+            font-size: 52px;
+            font-weight: 800;
+            line-height: 1.2;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #ffffff, #c4b5fd);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .hero-description {
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+            line-height: 1.6;
+            max-width: 550px;
+        }
+        .hero-buttons {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .hero-stats {
+            display: flex;
+            gap: 32px;
+            margin-top: 48px;
+        }
+        .stat-item h3 {
+            font-size: 28px;
+            font-weight: 700;
+            color: white;
+        }
+        .stat-item p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+        .hero-image {
+            flex: 1;
+            background: var(--bg-card);
+            border-radius: 32px;
+            padding: 20px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .mockup-ui {
+            background: var(--bg-secondary);
+            border-radius: 24px;
+            padding: 20px;
+            width: 100%;
+            max-width: 450px;
+            margin: 0 auto;
+        }
+        .mockup-task {
+            background: var(--bg-card);
+            padding: 16px;
+            border-radius: 20px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        /* Features */
+        .features-section {
+            padding: 80px 0;
+            text-align: center;
+        }
+        .section-badge {
+            background: rgba(139, 92, 246, 0.15);
+            display: inline-block;
+            padding: 5px 14px;
+            border-radius: 30px;
+            font-size: 13px;
+            color: #a78bfa;
+            margin-bottom: 16px;
+        }
+        .section-title {
+            font-size: 36px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+        .section-sub {
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto 48px;
+        }
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 30px;
+        }
+        .feature-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 28px;
+            padding: 32px 24px;
+            transition: all 0.3s;
+        }
+        .feature-card:hover {
+            transform: translateY(-6px);
+            border-color: var(--accent-purple);
+        }
+        .feature-icon {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+        .feature-title {
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        .feature-desc {
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+        /* CTA */
+        .cta-section {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(236, 72, 153, 0.05));
+            border-radius: 48px;
+            padding: 64px 40px;
+            text-align: center;
+            margin: 40px 0 60px;
+            border: 1px solid var(--border);
+        }
+        .cta-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+        .cta-button {
+            margin-top: 28px;
+            display: inline-block;
+            background: var(--gradient-1);
+            padding: 14px 40px;
+            border-radius: 60px;
+            color: white;
+            font-weight: 700;
+            font-size: 18px;
+            text-decoration: none;
+            transition: 0.3s;
+        }
+        /* Footer */
+        .landing-footer {
+            border-top: 1px solid var(--border);
+            padding: 40px 0;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 24px;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+        @media (max-width: 768px) {
+            .hero-title { font-size: 36px; }
+            .hero-section { flex-direction: column; text-align: center; }
+            .hero-description { margin-left: auto; margin-right: auto; }
+            .hero-buttons { justify-content: center; }
+            .hero-stats { justify-content: center; }
+            .section-title { font-size: 28px; }
+            .cta-section { padding: 40px 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="landing-wrapper">
+        <!-- هدر -->
+        <header class="landing-header">
+            <div class="logo-area">
+                <div class="logo-icon-large">✓</div>
+                <span class="logo-text">Task Master</span>
+            </div>
+            <div class="header-buttons">
+                <a href="{% url 'Manager:login' %}" class="btn-outline">ورود</a>
+                <a href="{% url 'Manager:register' %}" class="btn-primary-landing">شروع رایگان</a>
+            </div>
+        </header>
+
+        <!-- بخش Hero -->
+        
+        {% block content %}
+
+        {% endblock content %}
+
+        <!-- فوتر -->
+        <footer class="landing-footer">
+            <div>© 2025 TaskFlow – مدیریت هوشمند کارها</div>
+            <div style="display: flex; gap: 20px;">
+                <a href="#" style="color: var(--text-secondary); text-decoration: none;">درباره ما</a>
+                <a href="#" style="color: var(--text-secondary); text-decoration: none;">حریم خصوصی</a>
+                <a href="#" style="color: var(--text-secondary); text-decoration: none;">تماس با ما</a>
+            </div>
+        </footer>
+    </div>
+</body>
+</html>

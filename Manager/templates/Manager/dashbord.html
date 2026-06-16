@@ -1,0 +1,178 @@
+
+<!DOCTYPE html>
+{% load static %}
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدیریت تسک | TaskFlow</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static "Manager/css/style.css" %}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- سایدبار -->
+        <aside class="sidebar">
+            <div class="logo">
+                <div class="logo-icon">✓</div>
+                <h1>TaskFlow</h1>
+            </div>
+
+            <!-- آمار -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number" id="totalCount">0</div>
+                    <div class="stat-label">کل تسک‌ها</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="completedCount">0</div>
+                    <div class="stat-label">تکمیل شده</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="pendingCount">0</div>
+                    <div class="stat-label">در انتظار</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="overdueCount">0</div>
+                    <div class="stat-label">تاریخ گذشته</div>
+                </div>
+            </div>
+
+            <!-- ناوبری -->
+            <nav class="sidebar-nav">
+                <a href="#" class="nav-item active" data-view="all">
+                    <span>📋</span> همه تسک‌ها
+                </a>
+                <a href="#" class="nav-item" data-view="today">
+                    <span>☀️</span> امروز
+                </a>
+                <a href="#" class="nav-item" data-view="tomorrow">
+                    <span>🌅</span> فردا
+                </a>
+                <a href="#" class="nav-item" data-view="week">
+                    <span>📅</span> این هفته
+                </a>
+                <a href="#" class="nav-item" data-view="overdue">
+                    <span>⚠️</span> تاریخ گذشته
+                </a>
+                <a href="#" class="nav-item" data-view="completed">
+                    <span>✅</span> تکمیل شده‌ها
+                </a>
+            </nav>
+
+            <!-- تگ‌های محبوب -->
+            <div class="popular-tags">
+                <div class="section-title">🏷️ تگ‌های من</div>
+                <div class="tags-list" id="tagsList">
+                    <!-- تگ‌ها با JS پر می‌شوند -->
+                </div>
+            </div>
+
+            <!-- ======== لینک‌های اضافه شده (ورود، ثبت‌نام، خروج) ======== -->
+            <div style="margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border);">
+                <div class="section-title">🔐 حساب کاربری</div>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <a href="{% url 'Manager:login' %}" class="nav-item" style="display: flex; align-items: center; gap: 12px; padding: 10px 16px;">
+                         ورود
+                    </a>
+                    <a href="{% url 'Manager:register' %}" class="nav-item" style="display: flex; align-items: center; gap: 12px; padding: 10px 16px;">
+                        <span>📝</span> ثبت‌نام
+                    </a>
+                    <form method="post" action="{% url 'Manager:logout' %}">
+                    {% csrf_token %}
+                        <button type="submit">Logout</button>
+                    </form>
+                </div>
+            </div>
+            <!-- ====================================================== -->
+
+        </aside> 
+
+<main class="main-content">
+            <div class="content-header">
+                <div class="header-title">
+                    <h2 id="pageTitle">همه تسک‌ها</h2>
+                    <p id="pageSubtitle">مدیریت هوشمند کارهای روزانه</p>
+                </div>
+                <button class="btn-primary" id="openCreateModalBtn">
+                    <span>+</span> تسک جدید
+                </button>
+            </div>
+
+            <!-- فیلترها -->
+            <div class="filters-bar">
+                <div class="filters-row">
+                    <div class="filter-group">
+                        <label>🎯 اولویت</label>
+                        <select class="filter-select" id="priorityFilter">
+                            <option value="all">همه اولویت‌ها</option>
+                            <option value="5">⚡ فوری و مهم</option>
+                            <option value="4">📌 مهم، غیر فوری</option>
+                            <option value="2">⏰ فوری، غیر مهم</option>
+                            <option value="1">📋 نه فوری نه مهم</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>🏷️ تگ</label>
+                        <select class="filter-select" id="tagFilter">
+                            <option value="all">همه تگ‌ها</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>⏰ یادآور</label>
+                        <select class="filter-select" id="reminderFilter">
+                            <option value="all">همه</option>
+                            <option value="enabled">فعال</option>
+                            <option value="disabled">غیرفعال</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>📊 مرتب‌سازی</label>
+                        <select class="filter-select" id="sortFilter">
+                            <option value="due_date">تاریخ سررسید</option>
+                            <option value="priority">اولویت</option>
+                            <option value="created">تاریخ ایجاد</option>
+                            <option value="title">عنوان</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- افزودن سریع -->
+                <div class="quick-add">
+                    <div class="quick-input-group">
+                        <input type="text" class="quick-input" id="quickTaskTitle" placeholder="یک تسک جدید بنویس...">
+                        <button class="btn-primary" id="quickAddBtn" style="padding: 12px 20px;">➕</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- لیست تسک‌ها -->
+            <div class="tasks-container" id="tasksContainer">
+                <!-- تسک‌ها با JS پر می‌شوند -->
+            </div>
+        </main>
+    </div>
+
+    <!-- مودال ایجاد/ویرایش تسک -->
+    
+    {% include "Manager/task_form.html" %}
+
+    <!-- مودال حذف -->
+    <div class="modal-overlay" id="deleteModal">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3>🗑️ حذف تسک</h3>
+                <button class="modal-close" id="closeDeleteModalBtn">&times;</button>
+            </div>
+            <p id="deleteMessage" style="margin-bottom: 24px; text-align: center;">آیا از حذف این تسک مطمئنی؟</p>
+            <div class="form-buttons">
+                <button class="btn-submit" id="confirmDeleteBtn" style="background: var(--accent-red);">بله، حذف کن</button>
+                <button class="btn-secondary" id="cancelDeleteBtn">انصراف</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static "Manager/js/script.js" %}"></script>
+</body>

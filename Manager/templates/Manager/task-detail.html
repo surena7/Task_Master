@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ task.title }} - جزئیات تسک{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static "css/detail.css" %}">{% endblock extra_css %}
+
+{% block content %}
+<div class="task-detail-container">
+    <div class="task-detail-header">
+        <h2>📄 جزئیات تسک</h2>
+        <div class="header-actions">
+            {% comment %} <a href="{% url 'task_edit' task.pk %}" class="btn-edit">✏️ ویرایش</a> {% endcomment %}
+            {% comment %} <a href="{% url 'task_delete' task.pk %}" class="btn-delete">🗑️ حذف</a> {% endcomment %}
+            <a href="{% url 'task_list' %}" class="btn-back">🔙 بازگشت</a>
+        </div>
+    </div>
+
+    <div class="task-detail-card">
+        <div class="task-detail-title-section">
+            <h1>{{ task.title }}</h1>
+            <div class="task-status-badges">
+                <span class="status-badge {% if task.finished %}status-completed{% else %}status-pending{% endif %}">
+                    {% if task.finished %}✅ تکمیل شده{% else %}⏳ در انتظار{% endif %}
+                </span>
+                <span class="priority-badge priority-{{ task.priority|first }}">
+                    {{ task.get_priority_display }}
+                </span>
+            </div>
+        </div>
+
+        {% if task.description %}
+        <div class="detail-section">
+            <h3>📝 توضیحات</h3>
+            <div class="description-content">
+                {{ task.description|linebreaks }}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="detail-section">
+            <h3>⏰ زمان‌بندی</h3>
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="info-label">📅 تاریخ شروع:</span>
+                    <span class="info-value">
+                        {% if task.start_date %}
+                            {{ task.start_date|date:"Y/m/d H:i" }}
+                        {% else %}
+                            <span class="not-set">تعیین نشده</span>
+                        {% endif %}
+                    </span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">⏰ مهلت انجام:</span>
+                    <span class="info-value {% if task.due_date < now and not task.finished %}overdue{% endif %}">
+                        {{ task.due_date|date:"Y/m/d H:i" }}
+                        {% if task.due_date < now and not task.finished %}
+                            <span class="overdue-badge">(زمان گذشته)</span>
+                        {% endif %}
+                    </span>
+                </div>
+                {% if task.completed_at %}
+                <div class="info-item">
+                    <span class="info-label">✅ زمان تکمیل:</span>
+                    <span class="info-value">{{ task.completed_at|date:"Y/m/d H:i" }}</span>
+                </div>
+                {% endif %}
+                <div class="info-item">
+                    <span class="info-label">🕐 زمان ایجاد:</span>
+                    <span class="info-value">{{ task.created_at|date:"Y/m/d H:i" }}</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">🔄 آخرین بروزرسانی:</span>
+                    <span class="info-value">{{ task.updated_at|date:"Y/m/d H:i" }}</span>
+                </div>
+            </div>
+        </div>
+
+        {% if task.tags.all %}
+        <div class="detail-section">
+            <h3>🏷️ برچسب‌ها</h3>
+            <div class="tags-container">
+                {% for tag in task.tags.all %}
+                <span class="tag" style="background-color: {{ tag.color }}; color: {% if tag.color|slice:'1:'|add:'0' < 128 %}black{% else %}white{% endif %};">
+                    {{ tag.name }}
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="detail-section">
+            <h3>🔔 یادآور</h3>
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="info-label">وضعیت یادآور:</span>
+                    <span class="info-value">
+                        {% if task.reminder_enabled %}
+                            <span class="enabled-badge">✅ فعال</span>
+                        {% else %}
+                            <span class="disabled-badge">❌ غیرفعال</span>
+                        {% endif %}
+                    </span>
+                </div>
+                
+                {% if task.reminder_enabled %}
+                <div class="info-item">
+                    <span class="info-label">نوع یادآور:</span>
+                    <span class="info-value">
+                        {% if task.reminder_type == "none" %}
+                            بدون یادآور
+                        {% elif task.reminder_type == "before" %}
+                            ⏰ ۱ روز قبل از مهلت
+                        {% elif task.reminder_type == "custom" %}
+                            📅 تاریخ دلخواه
+                        {% endif %}
+                    </span>
+                </div>
+                
+                {% if task.reminder_type == "custom" and task.reminder_date %}
+                <div class="info-item">
+                    <span class="info-label">تاریخ یادآور:</span>
+                    <span class="info-value {% if task.reminder_date < now %}overdue{% endif %}">
+                        {{ task.reminder_date|date:"Y/m/d H:i" }}
+                        {% if task.reminder_date < now %}
+                            <span class="overdue-badge">(گذشته)</span>
+                        {% endif %}
+                    </span>
+                </div>
+                {% endif %}
+                
+                <div class="info-item">
+                    <span class="info-label">وضعیت ارسال:</span>
+                    <span class="info-value">
+                        {% if task.reminder_sent %}
+                            <span class="sent-badge">📨 ارسال شده</span>
+                        {% else %}
+                            <span class="not-sent-badge">⏳ ارسال نشده</span>
+                        {% endif %}
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if task.estimated_minutes or task.spent_minutes %}
+        <div class="detail-section">
+            <h3>⏱️ زمان تخمینی و سپری شده</h3>
+            <div class="info-grid">
+                {% if task.estimated_minutes %}
+                <div class="info-item">
+                    <span class="info-label">⏱️ زمان تخمینی:</span>
+                    <span class="info-value">{{ task.estimated_minutes }} دقیقه</span>
+                </div>
+                {% endif %}
+                {% if task.spent_minutes %}
+                <div class="info-item">
+                    <span class="info-label">⚡ زمان سپری شده:</span>
+                    <span class="info-value">{{ task.spent_minutes }} دقیقه</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if not task.finished %}
+        <div class="detail-section action-section">
+            <form method="post" action="{% url 'task_complete' task.pk %}" class="inline-form">
+                {% csrf_token %}
+                <button type="submit" class="btn-complete-large">
+                    ✅ علامت گذاری به عنوان تکمیل شده
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

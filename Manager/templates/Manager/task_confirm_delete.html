@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="delete-confirm">
+    <h2>🗑️ حذف تسک</h2>
+    
+    <div class="task-info">
+        <p>آیا از حذف تسک زیر اطمینان دارید؟</p>
+        <div class="task-details">
+            <strong>{{ task.title }}</strong>
+            {% if task.description %}
+            <small>{{ task.description|truncatewords:20 }}</small>
+            {% endif %}
+        </div>
+        <p class="warning">⚠️ این عمل قابل بازگشت نیست!</p>
+    </div>
+    
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn-confirm-delete">بله، حذف شود</button>
+        <a href="{% url 'task_list' %}" class="btn-cancel">انصراف</a>
+    </form>
+</div>
+{% endblock %}
