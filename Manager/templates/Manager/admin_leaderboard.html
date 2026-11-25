@@ -1,0 +1,202 @@
+{% extends "Manager/admin_base.html" %}
+
+{% block title %}Task Master · Admin Leaderboard{% endblock %}
+
+{% block extra_css %}
+        .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+        .filters input, .filters select {
+            background: var(--bg-secondary); border: 1px solid var(--border-glass); color: var(--text-primary);
+            border-radius: var(--radius-sm); padding: 9px 12px; font: .85rem 'Inter', sans-serif;
+        }
+        .filters input { flex: 1 1 220px; min-width: 0; }
+        .filters input:focus, .filters select:focus { outline: none; border-color: var(--accent-1); }
+
+        .table-card { padding: 0; overflow: hidden; }
+        .table-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border-glass); flex-wrap: wrap; }
+        .table-head h3 { margin: 0; }
+        .table-scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+        th {
+            text-align: left; font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em;
+            color: var(--text-muted); padding: 12px 14px; white-space: nowrap; border-bottom: 1px solid var(--border-glass);
+        }
+        td { padding: 12px 14px; border-bottom: 1px solid var(--border-glass); white-space: nowrap; vertical-align: middle; }
+        tbody tr { transition: background .2s; }
+        tbody tr:hover { background: var(--bg-hover); }
+        tbody tr.inactive td { opacity: .55; }
+        tbody tr.me td:first-child { box-shadow: inset 3px 0 0 var(--accent-1); }
+        th.num, td.num { text-align: right; }
+
+        .rank {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px;
+            background: rgba(255, 255, 255, .05); font-weight: 700; color: var(--text-secondary);
+        }
+        .rank.gold { background: rgba(251, 191, 36, .18); color: var(--gold); }
+        .rank.silver { background: rgba(209, 213, 219, .15); color: var(--silver); }
+        .rank.bronze { background: rgba(217, 119, 6, .18); color: var(--bronze); }
+
+        .user-cell { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+        .user-cell:hover .uname { color: var(--accent-2); }
+        .uname { font-weight: 600; color: var(--text-primary); }
+        .email { font-size: .75rem; color: var(--text-muted); }
+        .points { font-weight: 700; color: var(--accent-3); }
+        .overdue { color: var(--danger); font-weight: 600; }
+        .tasks-split { font-size: .75rem; color: var(--text-muted); }
+
+        .pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; flex-wrap: wrap; font-size: .85rem; color: var(--text-secondary); }
+        .pagination .links { display: flex; gap: 8px; }
+        .btn.disabled { opacity: .4; pointer-events: none; }
+        .empty { padding: 40px 20px; text-align: center; color: var(--text-muted); }
+{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+        <div>
+            <h1><i class="fas fa-user-shield"></i> Admin Leaderboard <span class="admin-badge">Superusers only</span></h1>
+            <div class="sub">Every user, their place on the leaderboard and their activity.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="{% url 'Manager:leader-board' %}" class="btn"><i class="fas fa-trophy"></i> Public Leaderboard</a>
+            <a href="{% url 'admin:Manager_customuser_changelist' %}" class="btn"><i class="fas fa-cog"></i> Django Admin</a>
+        </div>
+    </div>
+
+    <!-- Site-wide stats -->
+    <div class="stats-grid">
+        <div class="stat">
+            <div class="label">Users</div>
+            <div class="value">{{ total_users }}</div>
+            <div class="hint">{{ active_users }} active · {{ superuser_count }} superuser{{ superuser_count|pluralize }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Active today</div>
+            <div class="value">{{ active_today }}</div>
+            <div class="hint">{{ new_this_week }} joined this week</div>
+        </div>
+        <div class="stat">
+            <div class="label">Points awarded</div>
+            <div class="value">{{ total_points }}</div>
+            <div class="hint">{{ avg_points }} average per active user</div>
+        </div>
+        <div class="stat">
+            <div class="label">Tasks completed</div>
+            <div class="value">{{ total_completed }}</div>
+            <div class="hint">across all users</div>
+        </div>
+        <div class="stat">
+            <div class="label">Top performer</div>
+            <div class="value" style="font-size:1.15rem;margin-top:10px;">
+                {% if top_user %}🏆 <a href="{% url 'Manager:admin_user_detail' top_user.pk %}" style="text-decoration:none;">{{ top_user.username }}</a>{% else %}—{% endif %}
+            </div>
+            <div class="hint">{% if top_user %}{{ top_user.scores }} points{% endif %}</div>
+        </div>
+    </div>
+
+    <!-- Search / filter / sort -->
+    <form method="get" class="filters">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search by username or email…" aria-label="Search users" />
+        <select name="status" aria-label="Filter users">
+            {% for value, label in status_options %}
+                <option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select name="sort" aria-label="Sort users">
+            {% for value, label in sort_options %}
+                <option value="{{ value }}" {% if value == sort %}selected{% endif %}>Sort: {{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Apply</button>
+        {% if q or status != "all" or sort != "rank" %}
+            <a href="{% url 'Manager:admin_leaderboard' %}" class="btn"><i class="fas fa-times"></i> Clear</a>
+        {% endif %}
+    </form>
+
+    <!-- Users table -->
+    <div class="card table-card">
+        <div class="table-head">
+            <h3><i class="fas fa-list-ol"></i> All Users</h3>
+            <span class="muted" style="font-size:.8rem;">
+                {{ paginator.count }} user{{ paginator.count|pluralize }}{% if q or status != "all" %} match{{ paginator.count|pluralize:"es," }}{% endif %}
+            </span>
+        </div>
+
+        {% if users %}
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>User</th>
+                        <th class="num">Points</th>
+                        <th class="num">Completed</th>
+                        <th class="num">Today</th>
+                        <th class="num">Tasks</th>
+                        <th class="num">Overdue</th>
+                        <th class="num">Goals</th>
+                        <th class="num">Recurring</th>
+                        <th>Last active</th>
+                        <th>Joined</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr class="{% if not u.is_active %}inactive{% endif %} {% if u.pk == request.user.pk %}me{% endif %}">
+                        <td>
+                            {% if u.rank %}
+                                <span class="rank {% if u.rank == 1 %}gold{% elif u.rank == 2 %}silver{% elif u.rank == 3 %}bronze{% endif %}">{{ u.rank }}</span>
+                            {% else %}
+                                <span class="rank" title="Inactive users are not ranked">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a class="user-cell" href="{% url 'Manager:admin_user_detail' u.pk %}">
+                                <span class="avatar">{{ u.username|slice:":2"|upper }}</span>
+                                <span>
+                                    <span class="uname">{{ u.username }}</span>
+                                    {% if u.pk == request.user.pk %}<span class="pill muted">You</span>{% endif %}
+                                    <br><span class="email">{{ u.email }}</span>
+                                </span>
+                            </a>
+                        </td>
+                        <td class="num points">{{ u.scores }}</td>
+                        <td class="num">{{ u.total_completed_tasks }}</td>
+                        <td class="num">{% if u.last_active_date == today %}{{ u.TCTC }}{% else %}0{% endif %}</td>
+                        <td class="num">{{ u.task_count }}<br><span class="tasks-split">{{ u.pending_count }} pending</span></td>
+                        <td class="num">{% if u.overdue_count %}<span class="overdue">{{ u.overdue_count }}</span>{% else %}0{% endif %}</td>
+                        <td class="num">{{ u.goal_count }}</td>
+                        <td class="num">{{ u.recurring_count }}</td>
+                        <td>{% if u.last_active_date %}{% if u.last_active_date == today %}Today{% else %}{{ u.last_active_date|date:"M d, Y" }}{% endif %}{% else %}<span class="muted">Never</span>{% endif %}</td>
+                        <td>{{ u.date_joined|date:"M d, Y" }}</td>
+                        <td>
+                            {% if u.is_superuser %}<span class="pill admin"><i class="fas fa-user-shield"></i> Superuser</span>
+                            {% elif u.is_active %}<span class="pill ok">Active</span>
+                            {% else %}<span class="pill off">Inactive</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if is_paginated %}
+        <div class="pagination">
+            <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · showing {{ page_obj.start_index }}–{{ page_obj.end_index }}</span>
+            <div class="links">
+                <a class="btn {% if not page_obj.has_previous %}disabled{% endif %}"
+                   href="{% if page_obj.has_previous %}?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page_obj.previous_page_number }}{% else %}#{% endif %}">
+                    <i class="fas fa-chevron-left"></i> Previous
+                </a>
+                <a class="btn {% if not page_obj.has_next %}disabled{% endif %}"
+                   href="{% if page_obj.has_next %}?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page_obj.next_page_number }}{% else %}#{% endif %}">
+                    Next <i class="fas fa-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+        {% endif %}
+        {% else %}
+            <div class="empty"><i class="fas fa-user-slash" style="font-size:1.6rem;display:block;margin-bottom:10px;"></i>No users match your search.</div>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "Manager/admin_base.html" %}
+
+{% block title %}Task Master · {{ member.username }} (Admin){% endblock %}
+
+{% block extra_css %}
+        .profile { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+        .profile .avatar { width: 64px; height: 64px; font-size: 1.4rem; }
+        .profile h2 { font-size: 1.4rem; font-weight: 700; }
+        .profile .email { color: var(--text-secondary); font-size: .9rem; margin-top: 2px; }
+        .profile .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+        .list { list-style: none; }
+        .list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-glass); font-size: .85rem; }
+        .list li:last-child { border-bottom: none; }
+        .list .title { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .list .meta { font-size: .75rem; color: var(--text-muted); margin-top: 2px; }
+        .list .right { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+        .progress { width: 80px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.07); overflow: hidden; }
+        .progress span { display: block; height: 100%; background: var(--accent-gradient); }
+        .empty { color: var(--text-muted); font-size: .85rem; padding: 8px 0; }
+        dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; font-size: .85rem; }
+        dl.facts dt { color: var(--text-muted); }
+{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+        <a href="{% url 'Manager:admin_leaderboard' %}" class="btn"><i class="fas fa-arrow-left"></i> Back to Admin Leaderboard</a>
+        <a href="{% url 'admin:Manager_customuser_change' member.pk %}" class="btn"><i class="fas fa-cog"></i> Edit in Django Admin</a>
+    </div>
+
+    <!-- Profile -->
+    <div class="profile">
+        <span class="avatar">{{ member.username|slice:":2"|upper }}</span>
+        <div>
+            <h2>{{ member.username }}</h2>
+            <div class="email">{{ member.email }}</div>
+            <div class="pills">
+                {% if rank %}<span class="pill muted"><i class="fas fa-trophy"></i> #{{ rank }} of {{ ranked_users }}</span>{% else %}<span class="pill muted">Not ranked (inactive)</span>{% endif %}
+                {% if member.is_superuser %}<span class="pill admin"><i class="fas fa-user-shield"></i> Superuser</span>{% endif %}
+                {% if member.is_active %}<span class="pill ok">Active</span>{% else %}<span class="pill off">Inactive</span>{% endif %}
+                {% if member.pk == request.user.pk %}<span class="pill muted">You</span>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat"><div class="label">Points</div><div class="value" style="color:var(--accent-3);">{{ member.scores }}</div><div class="hint">{% if rank %}Rank #{{ rank }}{% else %}not ranked{% endif %}</div></div>
+        <div class="stat"><div class="label">Completed (all time)</div><div class="value">{{ member.total_completed_tasks }}</div><div class="hint">counted for points</div></div>
+        <div class="stat"><div class="label">Tasks now</div><div class="value">{{ task_count }}</div><div class="hint">{{ done_count }} done · {{ pending_count }} pending</div></div>
+        <div class="stat"><div class="label">Overdue</div><div class="value" {% if overdue_count %}style="color:var(--danger);"{% endif %}>{{ overdue_count }}</div><div class="hint">unfinished, past due</div></div>
+        <div class="stat"><div class="label">Goals</div><div class="value">{{ goal_count }}</div><div class="hint">{{ recurring|length }} repeat schedule{{ recurring|length|pluralize }}</div></div>
+    </div>
+
+    <div class="grid-2">
+        <!-- Account facts -->
+        <div class="card">
+            <h3><i class="fas fa-id-card"></i> Account</h3>
+            <dl class="facts">
+                <dt>Joined</dt><dd>{{ member.date_joined|date:"M d, Y H:i" }}</dd>
+                <dt>Last login</dt><dd>{% if member.last_login %}{{ member.last_login|date:"M d, Y H:i" }}{% else %}Never{% endif %}</dd>
+                <dt>Last active day</dt><dd>{% if member.last_active_date %}{{ member.last_active_date|date:"M d, Y" }}{% else %}Never{% endif %}</dd>
+                <dt>Tasks done that day</dt><dd>{{ member.TCTC }}{% if member.task_reward %} (3-task bonus earned){% endif %}</dd>
+                <dt>Name</dt><dd>{% if member.get_full_name %}{{ member.get_full_name }}{% else %}<span class="muted">Not set</span>{% endif %}</dd>
+                <dt>Username change</dt><dd>{% if member.can_change_username %}Still available{% else %}Used {% if member.username_changed_at %}on {{ member.username_changed_at|date:"M d, Y" }}{% endif %}{% endif %}</dd>
+            </dl>
+        </div>
+
+        <!-- Recent tasks -->
+        <div class="card">
+            <h3><i class="fas fa-list-check"></i> Recent Tasks</h3>
+            {% if recent_tasks %}
+            <ul class="list">
+                {% for task in recent_tasks %}
+                <li>
+                    <div style="min-width:0;">
+                        <div class="title">{{ task.title }}</div>
+                        <div class="meta">Due {{ task.due_date|date:"M d, Y H:i" }} · {{ task.get_priority_display }}</div>
+                    </div>
+                    <div class="right">
+                        {% if task.recurring_series %}<span class="pill muted" title="Recurring"><i class="fas fa-rotate"></i></span>{% endif %}
+                        {% if task.finished %}<span class="pill ok">Done</span>
+                        {% elif task.due_date < now %}<span class="pill off">Overdue</span>
+                        {% else %}<span class="pill muted">Pending</span>{% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}<div class="empty">No tasks.</div>{% endif %}
+        </div>
+
+        <!-- Goals -->
+        <div class="card">
+            <h3><i class="fas fa-bullseye"></i> Goals</h3>
+            {% if goals %}
+            <ul class="list">
+                {% for goal in goals %}
+                <li>
+                    <div style="min-width:0;">
+                        <div class="title">{{ goal.title }}</div>
+                        <div class="meta">{{ goal.get_status_display }}{% if goal.due_date %} · due {{ goal.due_date|date:"M d, Y" }}{% endif %}</div>
+                    </div>
+                    <div class="right">
+                        <div class="progress" title="{{ goal.progress_percentage }}%"><span style="width:{{ goal.progress_percentage }}%;"></span></div>
+                        <span class="muted" style="font-size:.75rem;">{{ goal.progress_percentage }}%</span>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}<div class="empty">No goals.</div>{% endif %}
+        </div>
+
+        <!-- Recurring schedules -->
+        <div class="card">
+            <h3><i class="fas fa-rotate"></i> Repeat Schedules</h3>
+            {% if recurring %}
+            <ul class="list">
+                {% for rec in recurring %}
+                <li>
+                    <div style="min-width:0;">
+                        <div class="title">{{ rec.title }}</div>
+                        <div class="meta">{% if rec.custom_repeat_cycle > 1 %}Every {{ rec.custom_repeat_cycle }} · {% endif %}{{ rec.get_repeat_cycle_display }}</div>
+                    </div>
+                    <div class="right">
+                        {% if not rec.is_active %}<span class="pill muted">Paused</span>
+                        {% elif rec.next_occurrence %}<span class="pill ok">Next {{ rec.next_occurrence|date:"M d" }}</span>
+                        {% else %}<span class="pill muted">Ended</span>{% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}<div class="empty">No repeat schedules.</div>{% endif %}
+        </div>
+    </div>
+{% endblock %}

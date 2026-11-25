@@ -1074,6 +1074,15 @@ body::after {
 
 @keyframes conicSpin { to { --angle: 360deg; } }
 
+/* Note under the user's own row when they are outside the top 10 */
+.leaderboard-table .your-rank-note {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    color: var(--text-secondary, #a8b3d9);
+}
+
 /* ==== SEPARATOR ==== */
 .leaderboard-table .separator-row td,
 .leaderboard-table tbody tr.separator-row td {
@@ -1576,9 +1585,11 @@ body::after {
                 {% endfor %}
 
                 {% if not is_top_ten %}
+    {% if user_rank > 11 %}
     <tr class="separator-row">
         <td colspan="3"><span>• • •</span></td>
     </tr>
+    {% endif %}
     <tr class="leaderboard-row current-user-row"
         data-score="{{ user.scores }}"
         style="--row-index:99;">
@@ -1603,6 +1614,9 @@ body::after {
                 <div class="user-info">
                     <span class="name">{{ user.username }}</span>
                     <span class="you-badge">You</span>
+                    <span class="your-rank-note">
+                        #{{ user_rank }} of {{ total_users }} players{% if points_to_top_ten %} · {{ points_to_top_ten }} pts to reach the top 10{% endif %}
+                    </span>
                 </div>
             </div>
         </td>

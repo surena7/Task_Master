@@ -1,6 +1,7 @@
 from django.urls import path
 from Manager.views import *
 from django.contrib.auth.views import LogoutView
+from Manager.admin_views import AdminLeaderBoardView, AdminUserDetailView
 
 
 
@@ -21,6 +22,8 @@ urlpatterns = [
     path("restore_task/<int:pk>/" , restore_task , name="restore_task"),
     path("add_tag/" , AddTagView.as_view() , name = "add_tag"),
     path("leader-board/" , LeaderBoardView.as_view() , name="leader-board"),
+    path("admin-leaderboard/" , AdminLeaderBoardView.as_view() , name="admin_leaderboard"),
+    path("admin-leaderboard/user/<int:pk>/" , AdminUserDetailView.as_view() , name="admin_user_detail"),
     path("tag-delete/<int:pk>/" , TagDeleteView.as_view() , name="tag_delete"),
     
     

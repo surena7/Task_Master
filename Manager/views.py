@@ -556,8 +556,9 @@ class LeaderBoardView(LoginRequiredMixin, TemplateView):
             user.reset_daily_counters()
 
         active_users = CustomUser.objects.filter(is_active=True)
+        # Ties are broken by who joined first, then by id, so every user has one exact place.
         top_ten_users = list(
-            active_users.order_by("-scores", "date_joined")[:10]
+            active_users.order_by("-scores", "date_joined", "id")[:10]
         )
 
         context["top_users"] = top_ten_users
@@ -566,12 +567,21 @@ class LeaderBoardView(LoginRequiredMixin, TemplateView):
         context["top_2"] = top_ten_users[1] if len(top_ten_users) > 1 else None
         context["top_3"] = top_ten_users[2] if len(top_ten_users) > 2 else None
 
-        higher_scores_count = active_users.filter(scores__gt=user.scores).count()
-        context["user_rank"] = higher_scores_count + 1
+        # The user's place uses the same order as the list: count everyone ranked above them.
+        ranked_above = active_users.filter(
+            Q(scores__gt=user.scores)
+            | Q(scores=user.scores, date_joined__lt=user.date_joined)
+            | Q(scores=user.scores, date_joined=user.date_joined, id__lt=user.id)
+        ).count()
+        user_rank = ranked_above + 1
+        context["user_rank"] = user_rank
 
         total_users = active_users.count()
         context["total_users"] = total_users
         context["is_top_ten"] = any(u.id == user.id for u in top_ten_users)
+        # Points needed to pass the current #10 (ties go to whoever joined first).
+        if not context["is_top_ten"] and len(top_ten_users) == 10:
+            context["points_to_top_ten"] = top_ten_users[-1].scores - user.scores + 1
 
         total_completed_tasks = (
             active_users.aggregate(s=Sum("total_completed_tasks"))["s"] or 0

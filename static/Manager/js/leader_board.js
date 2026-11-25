@@ -1,53 +1,17 @@
 (function() {
     'use strict';
 
-    // ——— Mock Data (simulates Django ORM query) ———
-    // In a real Django view, you'd do:
-    // from django.db.models import Count
-    // leaderboard = CustomUser.objects.annotate(
-    //     completed_tasks=Count('task', filter=Q(task__finished=True))
-    // ).order_by('-completed_tasks')[:10]
-    
-    // const users = [
-    //     { id: 1, username: 'sarah_chen', email: 'sarah@taskmaster.io', completed_tasks: 124 },
-    //     { id: 2, username: 'alex_rivera', email: 'alex@taskmaster.io', completed_tasks: 98 },
-    //     { id: 3, username: 'jamie_kim', email: 'jamie@taskmaster.io', completed_tasks: 87 },
-    //     { id: 4, username: 'jordan_lee', email: 'jordan@taskmaster.io', completed_tasks: 65 },
-    //     { id: 5, username: 'taylor_smith', email: 'taylor@taskmaster.io', completed_tasks: 54 },
-    //     { id: 6, username: 'morgan_wu', email: 'morgan@taskmaster.io', completed_tasks: 48 },
-    //     { id: 7, username: 'riley_johnson', email: 'riley@taskmaster.io', completed_tasks: 41 },
-    //     { id: 8, username: 'avery_davis', email: 'avery@taskmaster.io', completed_tasks: 35 },
-    //     { id: 9, username: 'cameron_brown', email: 'cameron@taskmaster.io', completed_tasks: 29 },
-    //     { id: 10, username: 'quinn_wilson', email: 'quinn@taskmaster.io', completed_tasks: 22 },
-    // ];
-
-    // ——— Populate Table ———
-    const tbody = document.getElementById('tableBody');
-    users.forEach((user, index) => {
-        const rank = index + 1;
-        let rankClass = '';
-        if (rank === 1) rankClass = 'gold';
-        else if (rank === 2) rankClass = 'silver';
-        else if (rank === 3) rankClass = 'bronze';
-
-        const initials = user.username.split('_').map(w => w[0]).join('').toUpperCase();
-
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td class="rank-col ${rankClass}">#${rank}</td>
-            <td>
-                <div class="user-col">
-                    <div class="mini-avatar">${initials}</div>
-                    <div class="user-info">
-                        <div class="name">${user.username.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}</div>
-                        <div class="email">${user.email}</div>
-                    </div>
-                </div>
-            </td>
-            <td class="tasks-col">${user.completed_tasks}</td>
-        `;
-        tbody.appendChild(tr);
-    });
+    // ——— Score bars ———
+    // The rows are rendered by Django; fill each bar relative to the highest score shown.
+    const fills = document.querySelectorAll('.score-bar-fill[data-score]');
+    const maxScore = Math.max(0, ...[...fills].map(f => parseFloat(f.dataset.score) || 0));
+    setTimeout(() => {  // small delay so the CSS width transition animates
+        fills.forEach(fill => {
+            const score = parseFloat(fill.dataset.score) || 0;
+            fill.textContent = '';
+            fill.style.width = maxScore > 0 ? (score / maxScore * 100) + '%' : '0%';
+        });
+    }, 60);
 
     // ——— Animated Stats Counter ———
     const statNumbers = document.querySelectorAll('.stat-number[data-target]');
@@ -101,6 +65,5 @@
 
     // ——— Console hint ———
     console.log('🏆 TaskMaster Leaderboard loaded successfully!');
-    console.log('📊 Displaying top 10 users by completed tasks.');
 
 })();
