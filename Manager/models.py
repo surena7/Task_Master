@@ -54,6 +54,10 @@ class Task(models.Model):
     reminder_enabled = models.BooleanField(default=False)
     reminder_type = models.CharField(max_length=30, choices=REMINDER_OPTIONS, default="none")
     reminder_date = models.DateTimeField(null=True, blank=True)
+    # For reminder_type "before": how many minutes before the due date.
+    reminder_offset_minutes = models.PositiveIntegerField(default=60)
+    # When the reminder should go out (worked out in save(); None = no reminder).
+    reminder_at = models.DateTimeField(null=True, blank=True, db_index=True)
     reminder_sent = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -64,28 +68,77 @@ class Task(models.Model):
     # The repeat schedule this task was created from (None for normal tasks).
     recurring_series = models.ForeignKey("RecurringTasks", on_delete=models.SET_NULL, null=True, blank=True, related_name="instances")
 
+    # Choices for the single "Reminder" menu in the task form: value -> label.
+    # Numbers are "minutes before the due time".
+    REMINDER_PRESETS = [
+        ("none", "No reminder"),
+        ("on_time", "At the due time"),
+        ("5", "5 minutes before"),
+        ("10", "10 minutes before"),
+        ("15", "15 minutes before"),
+        ("30", "30 minutes before"),
+        ("60", "1 hour before"),
+        ("120", "2 hours before"),
+        ("1440", "1 day before"),
+        ("2880", "2 days before"),
+        ("10080", "1 week before"),
+        ("custom", "At a specific date & time…"),
+    ]
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._saved_reminder_at = instance.__dict__.get("reminder_at")
+        return instance
+
+    def compute_reminder_at(self):
+        if not self.reminder_enabled or self.reminder_type == "none":
+            return None
+        if self.reminder_type == "custom":
+            return self.reminder_date
+        if not self.due_date:
+            return None
+        if self.reminder_type == "on_time":
+            return self.due_date
+        if self.reminder_type == "before":
+            return self.due_date - timedelta(minutes=self.reminder_offset_minutes or 0)
+        return None
+
     def save(self, *args, **kwargs):
         if self.finished and not self.completed_at:
             self.completed_at = timezone.now()
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or {"due_date", "reminder_enabled", "reminder_type", "reminder_date",
+                                     "reminder_offset_minutes", "reminder_at"} & set(update_fields):
+            new_at = self.compute_reminder_at()
+            if new_at != getattr(self, "_saved_reminder_at", None):
+                self.reminder_sent = False  # a new reminder time goes out again
+            self.reminder_at = new_at
+            if update_fields is not None:
+                kwargs["update_fields"] = set(update_fields) | {"reminder_at", "reminder_sent"}
         super().save(*args, **kwargs)
+        self._saved_reminder_at = self.reminder_at
 
-    def needs_reminder(self):
-        if not self.reminder_enabled or self.reminder_sent or self.finished:
+    def needs_reminder(self, now=None):
+        if not self.reminder_at or self.reminder_sent or self.finished:
             return False
+        return (now or timezone.now()) >= self.reminder_at
 
-        now = timezone.now()
-        if self.reminder_type == "custom" and self.reminder_date:
-            return now >= self.reminder_date
-        if self.reminder_type == "before" and self.due_date:
-            reminder_time = self.due_date - timezone.timedelta(hours=1)
-            return now >= reminder_time
-        if self.reminder_type == "on_time" and self.due_date:
-            return now >= self.due_date
-        return False
+    @property
+    def reminder_description(self):
+        """Human text like '30 minutes before' or 'At May 3, 14:00'."""
+        if not self.reminder_at:
+            return "No reminder"
+        if self.reminder_type == "custom":
+            return f"At {timezone.localtime(self.reminder_at):%b %d, %Y %H:%M}"
+        if self.reminder_type == "on_time":
+            return "At the due time"
+        labels = dict(self.REMINDER_PRESETS)
+        return labels.get(str(self.reminder_offset_minutes), f"{self.reminder_offset_minutes} minutes before")
 
     def reminder_mark_sent(self):
         self.reminder_sent = True
-        self.save(update_fields=["reminder_sent"]) 
+        self.save(update_fields=["reminder_sent"])
 
 
 
@@ -119,6 +172,7 @@ class RecurringTasks(models.Model):
     estimated_minutes = models.PositiveIntegerField(null=True, blank=True)
     reminder_enabled = models.BooleanField(default=False)
     reminder_type = models.CharField(max_length=30, choices=Task.REMINDER_OPTIONS, default="none")
+    reminder_offset_minutes = models.PositiveIntegerField(default=60)
     tags = models.ManyToManyField(Tag, blank=True, related_name="recurring_tasks")
 
     # ——— Scheduling ———
@@ -207,6 +261,12 @@ class RecurringTasks(models.Model):
         self.estimated_minutes = task.estimated_minutes
         self.reminder_enabled = task.reminder_enabled
         self.reminder_type = task.reminder_type
+        self.reminder_offset_minutes = task.reminder_offset_minutes
+        if task.reminder_type == "custom" and task.reminder_date and task.due_date:
+            # A fixed date can't repeat; keep the same lead time before the due date instead.
+            lead = task.due_date - task.reminder_date
+            self.reminder_type = "before"
+            self.reminder_offset_minutes = max(0, int(lead.total_seconds() // 60))
 
     def copy_tags_from(self, task):
         self.tags.set(task.tags.all())
@@ -219,7 +279,7 @@ class RecurringTasks(models.Model):
     def create_instance(self, due):
         reminder_type = self.reminder_type
         if reminder_type == "custom":
-            # A custom reminder date can't be repeated, so remind 1 hour before instead.
+            # Older schedules may still say "custom"; a fixed date can't repeat.
             reminder_type = "before"
         task = Task.objects.create(
             user=self.user,
@@ -230,6 +290,7 @@ class RecurringTasks(models.Model):
             estimated_minutes=self.estimated_minutes,
             reminder_enabled=self.reminder_enabled,
             reminder_type=reminder_type,
+            reminder_offset_minutes=self.reminder_offset_minutes,
             recurring_series=self,
         )
         task.tags.set(self.tags.all())
@@ -587,3 +648,59 @@ class Announcement(models.Model):
 
     def __str__(self):
         return self.message[:60]
+
+
+class PushSubscription(models.Model):
+    """A browser/device where the user turned on notifications (Web Push)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_subscriptions")
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=255)
+    auth = models.CharField(max_length=255)
+    user_agent = models.CharField(max_length=400, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user} · {self.device_name}"
+
+    def as_subscription_info(self):
+        return {"endpoint": self.endpoint, "keys": {"p256dh": self.p256dh, "auth": self.auth}}
+
+    @property
+    def device_name(self):
+        """A friendly guess like 'Chrome on Android' from the browser's user agent."""
+        ua = self.user_agent or ""
+        if "Edg/" in ua:
+            browser = "Edge"
+        elif "OPR/" in ua or "Opera" in ua:
+            browser = "Opera"
+        elif "Firefox/" in ua:
+            browser = "Firefox"
+        elif "Chrome/" in ua:
+            browser = "Chrome"
+        elif "Safari/" in ua:
+            browser = "Safari"
+        else:
+            browser = "Browser"
+        if "Android" in ua:
+            system = "Android"
+        elif "iPhone" in ua or "iPad" in ua:
+            system = "iPhone/iPad"
+        elif "Windows" in ua:
+            system = "Windows"
+        elif "Mac OS X" in ua or "Macintosh" in ua:
+            system = "Mac"
+        elif "Linux" in ua:
+            system = "Linux"
+        else:
+            system = "unknown device"
+        return f"{browser} on {system}"
+
+    @property
+    def is_phone(self):
+        ua = self.user_agent or ""
+        return any(word in ua for word in ("Android", "iPhone", "iPad", "Mobile"))

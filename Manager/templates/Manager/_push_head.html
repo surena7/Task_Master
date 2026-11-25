@@ -1,0 +1,21 @@
+{% load static %}{# Device notifications + installable app. Include inside <head>. #}
+    <link rel="manifest" href="{% url 'web_manifest' %}" />
+    <meta name="theme-color" content="#0b0e1a" />
+    <link rel="apple-touch-icon" href="{% static 'Manager/img/apple-touch-icon.png' %}" />
+    <link rel="icon" type="image/png" href="{% static 'Manager/img/icon-192.png' %}" />
+    <meta name="taskmaster-push"
+          data-public-key="{{ VAPID_PUBLIC_KEY }}"
+          data-subscribe-url="{% url 'Manager:push_subscribe' %}"
+          data-unsubscribe-url="{% url 'Manager:push_unsubscribe' %}"
+          data-test-url="{% url 'Manager:push_test' %}" />
+    <script src="{% static 'Manager/js/push.js' %}" defer></script>
+    <style>
+        .push-status { display: flex; gap: 10px; align-items: flex-start; font-size: .86rem; line-height: 1.5; }
+        .push-status i { margin-top: 3px; }
+        .push-ok { color: #6ee7b7; }
+        .push-muted { color: #a8b3d9; }
+        .push-off { color: #fca5a5; }
+        .push-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        .push-feedback { font-size: .8rem; color: #a8b3d9; margin-top: 8px; }
+        .push-feedback:empty { display: none; }
+    </style>

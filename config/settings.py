@@ -64,6 +64,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'Manager.context_processors.push',
             ],
         },
     },
@@ -134,3 +135,21 @@ LOGIN_REDIRECT_URL = "Manager:dashboard"
 
 LOGOUT_REDIRECT_URL = "Manager:login"
 
+
+
+# ---------- Device reminders (Web Push) ----------
+# Keys are read from environment variables, or from vapid_keys.json
+# (create it with: python manage.py generate_vapid_keys). Never commit the private key.
+import json as _json
+
+_vapid_file = BASE_DIR / "vapid_keys.json"
+_vapid = _json.loads(_vapid_file.read_text()) if _vapid_file.exists() else {}
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", _vapid.get("public_key", ""))
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", _vapid.get("private_key", ""))
+# Push services require a contact address for the site owner.
+VAPID_ADMIN_EMAIL = os.environ.get("VAPID_ADMIN_EMAIL", _vapid.get("admin_email", "admin@example.com"))
+
+# While `manage.py runserver` is running, check for due reminders in the background
+# every REMINDER_CHECK_SECONDS. In production run `python manage.py send_reminders --loop` instead.
+REMINDERS_AUTORUN = DEBUG
+REMINDER_CHECK_SECONDS = 30

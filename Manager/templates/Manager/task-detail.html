@@ -146,23 +146,13 @@
                 <div class="field-group full-width">
                     <span class="label">Reminder</span>
                     <span class="value">
-                        {% if task.reminder_enabled %}
+                        {% if task.reminder_at %}
                             <span class="reminder-indicator enabled">
-                                <i class="fas fa-bell"></i> Enabled
+                                <i class="fas fa-bell"></i> {{ task.reminder_description }}
                             </span>
-                            {% if task.reminder_type == "custom" and task.reminder_date %}
-                                <span style="margin-left:8px; color:var(--text-secondary); font-size:0.9rem;">
-                                    at {{ task.reminder_date|date:"M d, Y H:i" }}
-                                </span>
-                            {% elif task.reminder_type == "before" %}
-                                <span style="margin-left:8px; color:var(--text-secondary); font-size:0.9rem;">
-                                    {{ task.reminder_type|title }} (1 hour before due)
-                                </span>
-                            {% elif task.reminder_type == "on_time" %}
-                                <span style="margin-left:8px; color:var(--text-secondary); font-size:0.9rem;">
-                                    On due date
-                                </span>
-                            {% endif %}
+                            <span style="margin-left:8px; color:var(--text-secondary); font-size:0.9rem;">
+                                {{ task.reminder_at|date:"M d, Y H:i" }}
+                            </span>
                             {% if task.reminder_sent %}
                                 <span style="margin-left:8px; color:var(--accent-3); font-size:0.8rem;">
                                     <i class="fas fa-check"></i> Sent

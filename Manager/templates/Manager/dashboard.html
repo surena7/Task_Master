@@ -12,6 +12,7 @@
     <!-- Font Awesome 6 (free) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
     <link rel="stylesheet" href="{% static 'Manager/css/streak.css' %}" />
+    {% include "Manager/_push_head.html" %}
 
     <style>
         /* ——— RESET & BASE ——— */
@@ -675,6 +676,9 @@
             background: rgba(124, 109, 240, 0.10); border: 1px solid rgba(124, 109, 240, 0.35); color: var(--text-primary);
         }
         .announcement i { margin-top: 3px; color: var(--accent-2); }
+        .announcement[hidden] { display: none; }
+        .push-prompt-btn { background: var(--accent-gradient); color: #fff; border: none; border-radius: 8px; padding: 6px 14px; font: 600 .8rem 'Inter', sans-serif; cursor: pointer; white-space: nowrap; }
+        .push-prompt-close { background: none; border: none; color: var(--text-muted); font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 0 4px; }
         .announcement--success { background: rgba(110, 231, 183, 0.08); border-color: rgba(110, 231, 183, 0.35); }
         .announcement--success i { color: var(--accent-3); }
         .announcement--warning { background: rgba(251, 191, 36, 0.08); border-color: rgba(251, 191, 36, 0.4); }
@@ -895,6 +899,13 @@
             padding: 0;
             margin: 4px 0 0;
         }
+        .modal .field-help { font-size: 0.75rem; color: var(--text-muted); margin-top: 6px; }
+        .modal .reminder-device {
+            margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+            background: rgba(124, 109, 240, 0.06); border: 1px solid var(--border-glass);
+        }
+        .modal .reminder-device:empty { display: none; }
+        .modal .reminder-device .btn { padding: 6px 12px; font-size: 0.8rem; }
 
         /* ——— RESPONSIVE ——— */
         @media (max-width: 1024px) {
@@ -1061,6 +1072,14 @@
                 </a>
             </form>
         </div>
+        </div>
+
+        <!-- Ask to turn on device reminders (shown by push.js only when this device can and isn't set up yet) -->
+        <div class="announcement announcement--info fade-in" data-push-prompt hidden>
+            <i class="fas fa-bell"></i>
+            <span data-push-text style="flex:1;">Get your task reminders as notifications on this device, even when TaskMaster isn't open.</span>
+            <button type="button" data-push-enable class="push-prompt-btn">Turn on</button>
+            <button type="button" data-push-dismiss class="push-prompt-close" aria-label="Dismiss">&times;</button>
         </div>
 
         <!-- Announcements from the admins -->
@@ -1336,10 +1355,18 @@
                 {% csrf_token %}
                 <input type="hidden" name="task_id" value="{{ edit_task.pk|default:'' }}">
 
+                {% if task_form.non_field_errors %}
+                    <ul class="errorlist">{% for error in task_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                {% endif %}
+
                 {% for field in task_form %}
-                    <div class="form-group">
+                    <div class="form-group field-{{ field.name }}">
                         {{ field.label_tag }}
                         {{ field }}
+                        {% if field.name == "reminder" %}
+                            <div class="field-help">{{ field.help_text }}</div>
+                            <div class="reminder-device" data-push-widget data-compact></div>
+                        {% endif %}
                         {% if field.errors %}
                             <ul class="errorlist">
                                 {% for error in field.errors %}
@@ -1401,6 +1428,23 @@
                     setTimeout(() => msg.remove(), 400);
                 }, 5000);
             });
+
+            // Reminder menu: only show "Remind me at" for a specific date & time.
+            const reminderSelect = document.querySelector('[data-reminder-select]');
+            const reminderDateGroup = document.querySelector('.field-reminder_date');
+            function updateReminderFields() {
+                if (!reminderSelect || !reminderDateGroup) return;
+                const custom = reminderSelect.value === 'custom';
+                reminderDateGroup.style.display = custom ? '' : 'none';
+                const dateInput = reminderDateGroup.querySelector('input');
+                if (dateInput) dateInput.required = custom;
+                const device = document.querySelector('.reminder-device');
+                if (device) device.style.display = reminderSelect.value === 'none' ? 'none' : '';
+            }
+            if (reminderSelect) {
+                reminderSelect.addEventListener('change', updateReminderFields);
+                updateReminderFields();
+            }
 
             // Close modal when clicking overlay background
             document.querySelectorAll('.modal-overlay').forEach(overlay => {

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, date
 from io import StringIO
 
@@ -6,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import AdminAction, Announcement, CustomUser, Goal, RecurringTasks, Task
+from .models import AdminAction, Announcement, CustomUser, Goal, RecurringTasks, Tag, Task
 
 # Tests create many users; a fast hasher keeps the suite quick (tests only).
 FAST_HASHER = override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -771,3 +772,266 @@ class PlayerProfileTests(TestCase):
     def test_login_required(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url(self.players[0])).status_code, 302)
+
+
+from unittest import mock  # noqa: E402
+
+PUSH_KEYS = override_settings(VAPID_PUBLIC_KEY="test-public", VAPID_PRIVATE_KEY="test-private", VAPID_ADMIN_EMAIL="ops@example.test")
+
+
+def fake_sub(user, n=1, ua="Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile"):
+    from .models import PushSubscription
+    return PushSubscription.objects.create(
+        user=user, endpoint=f"https://push.example.test/{user.pk}/{n}", p256dh="p", auth="a", user_agent=ua)
+
+
+@FAST_HASHER
+@PUSH_KEYS
+class ReminderTimeTests(TestCase):
+    """reminder_at is worked out from the reminder choice and re-armed when it changes."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="r@example.test", password="Xy!12345abc")
+        self.due = timezone.now() + timedelta(days=2)
+
+    def make(self, **kw):
+        return Task.objects.create(user=self.user, title="Dentist", due_date=self.due, **kw)
+
+    def test_reminder_times(self):
+        self.assertIsNone(self.make().reminder_at)
+        self.assertEqual(self.make(reminder_enabled=True, reminder_type="on_time").reminder_at, self.due)
+        t = self.make(reminder_enabled=True, reminder_type="before", reminder_offset_minutes=30)
+        self.assertEqual(t.reminder_at, self.due - timedelta(minutes=30))
+        at = self.due - timedelta(hours=5)
+        self.assertEqual(self.make(reminder_enabled=True, reminder_type="custom", reminder_date=at).reminder_at, at)
+
+    def test_changing_the_due_date_rearms_a_sent_reminder(self):
+        t = self.make(reminder_enabled=True, reminder_type="before", reminder_offset_minutes=15)
+        t.reminder_mark_sent()
+        t = Task.objects.get(pk=t.pk)
+        self.assertTrue(t.reminder_sent)
+        t.due_date = self.due + timedelta(days=1)
+        t.save()
+        self.assertFalse(t.reminder_sent)
+        self.assertEqual(t.reminder_at, self.due + timedelta(days=1, minutes=-15))
+
+    def test_unrelated_edit_keeps_sent_flag(self):
+        t = self.make(reminder_enabled=True, reminder_type="on_time")
+        t.reminder_mark_sent()
+        t = Task.objects.get(pk=t.pk)
+        t.title = "Dentist (moved room)"
+        t.save()
+        self.assertTrue(t.reminder_sent)
+
+    def test_description(self):
+        self.assertEqual(self.make(reminder_enabled=True, reminder_type="before", reminder_offset_minutes=1440).reminder_description, "1 day before")
+        self.assertEqual(self.make().reminder_description, "No reminder")
+
+
+@FAST_HASHER
+@PUSH_KEYS
+class TaskFormReminderTests(TestCase):
+    """The single 'Reminder' menu in the add-task form."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="f@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        self.due = (timezone.localtime() + timedelta(days=3)).replace(second=0, microsecond=0)
+
+    def post(self, **extra):
+        data = {"title": "Pay rent", "priority": "3", "description": "", "due_date": self.due.strftime("%Y-%m-%dT%H:%M"),
+                "reminder": "none", "reminder_date": ""}
+        data.update(extra)
+        return self.client.post(reverse("Manager:dashboard"), data)
+
+    def test_preset_before(self):
+        self.post(reminder="30")
+        t = Task.objects.get()
+        self.assertEqual((t.reminder_enabled, t.reminder_type, t.reminder_offset_minutes), (True, "before", 30))
+        self.assertEqual(t.reminder_at, self.due - timedelta(minutes=30))
+
+    def test_at_due_time_and_none(self):
+        self.post(reminder="on_time")
+        self.assertEqual(Task.objects.get().reminder_at, self.due)
+        Task.objects.all().delete()
+        self.post(reminder="none")
+        self.assertIsNone(Task.objects.get().reminder_at)
+
+    def test_custom_time(self):
+        at = self.due - timedelta(hours=3)
+        self.post(reminder="custom", reminder_date=at.strftime("%Y-%m-%dT%H:%M"))
+        self.assertEqual(Task.objects.get().reminder_at, at)
+
+    def test_errors_are_shown_on_the_form(self):
+        resp = self.post(reminder="custom")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Pick the date and time for your reminder.")
+        resp = self.post(reminder="custom", reminder_date=(self.due + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"))
+        self.assertContains(resp, "can&#x27;t be after the due date")
+        soon = (timezone.localtime() + timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M")
+        resp = self.post(due_date=soon, reminder="1440")
+        self.assertContains(resp, "already passed")
+        self.assertFalse(Task.objects.exists())
+
+    def test_title_only_form_keeps_the_chosen_due_date(self):
+        # Used to be treated as "quick add" and get a default due date.
+        self.post(reminder="60")
+        t = Task.objects.get()
+        self.assertEqual(t.due_date, self.due)
+        self.assertEqual(t.reminder_offset_minutes, 60)
+
+    def test_edit_form_shows_current_reminder_and_only_my_tags(self):
+        from .forms import TaskForm
+        mine = Tag.objects.create(user=self.user, name="mine")
+        other = CustomUser.objects.create_user(email="o@example.test", password="Xy!12345abc")
+        Tag.objects.create(user=other, name="theirs")
+        t = Task.objects.create(user=self.user, title="X", due_date=self.due, reminder_enabled=True,
+                                reminder_type="before", reminder_offset_minutes=45)
+        form = TaskForm(instance=t, user=self.user)
+        self.assertEqual(form.initial["reminder"], "45")
+        self.assertIn(("45", "45 minutes before"), form.fields["reminder"].choices)
+        self.assertEqual(list(form.fields["tags"].queryset), [mine])
+
+    def test_overdue_task_can_be_edited(self):
+        t = Task.objects.create(user=self.user, title="Late", due_date=timezone.now() - timedelta(days=1))
+        due = timezone.localtime(t.due_date).strftime("%Y-%m-%dT%H:%M")
+        self.client.post(reverse("Manager:dashboard"), {"task_id": t.pk, "title": "Late but renamed", "priority": "3",
+                                                        "due_date": due, "reminder": "none"})
+        t.refresh_from_db()
+        self.assertEqual(t.title, "Late but renamed")
+
+    def test_old_edit_page_redirects_to_dashboard_form(self):
+        t = Task.objects.create(user=self.user, title="X", due_date=self.due)
+        self.assertRedirects(self.client.get(reverse("Manager:task_edit", args=[t.pk])),
+                             f"{reverse('Manager:dashboard')}?edit={t.pk}")
+
+
+@FAST_HASHER
+@PUSH_KEYS
+class PushSendingTests(TestCase):
+    """Sending reminders to devices (the push service is mocked)."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="p@example.test", password="Xy!12345abc")
+        self.now = timezone.now()
+
+    def due_task(self, **kw):
+        defaults = dict(user=self.user, title="Call mom", due_date=self.now + timedelta(minutes=30),
+                        reminder_enabled=True, reminder_type="before", reminder_offset_minutes=30)
+        defaults.update(kw)
+        return Task.objects.create(**defaults)
+
+    @mock.patch("Manager.push.webpush")
+    def test_due_reminder_goes_to_every_device_once(self, webpush):
+        from .reminder_check import check_and_send_reminders
+        fake_sub(self.user, 1)
+        fake_sub(self.user, 2, ua="Mozilla/5.0 (Windows NT 10.0) Chrome/130.0")
+        task = self.due_task()
+        self.assertEqual(check_and_send_reminders(self.now + timedelta(seconds=1)), (1, 2))
+        self.assertEqual(webpush.call_count, 2)
+        payload = json.loads(webpush.call_args.kwargs["data"])
+        self.assertEqual(payload["title"], "⏰ Call mom")
+        self.assertIn("Due in 30 minutes", payload["body"])
+        self.assertEqual(payload["url"], reverse("Manager:task_detail", args=[task.pk]))
+        self.assertEqual(webpush.call_args.kwargs["vapid_claims"], {"sub": "mailto:ops@example.test"})
+        # Second run: nothing new.
+        self.assertEqual(check_and_send_reminders(self.now + timedelta(minutes=1)), (0, 0))
+
+    @mock.patch("Manager.push.webpush")
+    def test_not_sent_early_or_for_finished_tasks(self, webpush):
+        from .reminder_check import check_and_send_reminders
+        fake_sub(self.user)
+        self.due_task(reminder_offset_minutes=10)              # reminder in 20 minutes
+        self.due_task(title="Done already", finished=True)
+        self.assertEqual(check_and_send_reminders(self.now), (0, 0))
+        webpush.assert_not_called()
+
+    @mock.patch("Manager.push.webpush")
+    def test_expired_devices_are_removed(self, webpush):
+        from pywebpush import WebPushException
+        from .models import PushSubscription
+        from .reminder_check import check_and_send_reminders
+        fake_sub(self.user)
+        webpush.side_effect = WebPushException("gone", response=mock.Mock(status_code=410))
+        self.due_task()
+        self.assertEqual(check_and_send_reminders(self.now + timedelta(seconds=1)), (1, 0))
+        self.assertFalse(PushSubscription.objects.exists())
+
+    @mock.patch("Manager.push.webpush")
+    def test_management_command_once(self, webpush):
+        from io import StringIO
+        fake_sub(self.user)
+        self.due_task(due_date=self.now - timedelta(minutes=1), reminder_type="on_time")
+        out = StringIO()
+        call_command("send_reminders", stdout=out)
+        self.assertIn("1 reminder(s) sent to 1 device(s)", out.getvalue())
+
+    @override_settings(VAPID_PUBLIC_KEY="", VAPID_PRIVATE_KEY="")
+    @mock.patch("Manager.push.webpush")
+    def test_without_keys_nothing_is_sent(self, webpush):
+        from .reminder_check import check_and_send_reminders
+        fake_sub(self.user)
+        self.due_task()
+        self.assertEqual(check_and_send_reminders(self.now + timedelta(seconds=1)), (1, 0))
+        webpush.assert_not_called()
+
+
+@FAST_HASHER
+@PUSH_KEYS
+class PushEndpointTests(TestCase):
+    """Turning notifications on/off for a device."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="e@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        self.sub = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": "key", "auth": "secret"}}
+
+    def post_json(self, name, data, **kw):
+        return self.client.post(reverse(f"Manager:{name}"), json.dumps(data), content_type="application/json", **kw)
+
+    def test_subscribe_and_unsubscribe(self):
+        from .models import PushSubscription
+        resp = self.post_json("push_subscribe", self.sub, HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604.1")
+        self.assertEqual(resp.json()["device"], "Safari on iPhone/iPad")
+        self.post_json("push_subscribe", self.sub)  # same device again: no duplicate
+        self.assertEqual(PushSubscription.objects.count(), 1)
+        self.post_json("push_unsubscribe", {"endpoint": self.sub["endpoint"]})
+        self.assertFalse(PushSubscription.objects.exists())
+
+    def test_rejects_bad_data_and_anonymous_users(self):
+        self.assertEqual(self.post_json("push_subscribe", {"endpoint": "http://insecure"}).status_code, 400)
+        self.client.logout()
+        self.assertEqual(self.post_json("push_subscribe", self.sub).status_code, 302)
+
+    @override_settings(VAPID_PUBLIC_KEY="", VAPID_PRIVATE_KEY="")
+    def test_subscribe_without_server_keys(self):
+        self.assertEqual(self.post_json("push_subscribe", self.sub).status_code, 503)
+
+    @mock.patch("Manager.push.webpush")
+    def test_send_test_notification(self, webpush):
+        fake_sub(self.user)
+        resp = self.client.post(reverse("Manager:push_test"))
+        self.assertEqual(resp.json(), {"ok": True, "devices": 1, "delivered": 1})
+
+    def test_remove_device_only_mine(self):
+        other = CustomUser.objects.create_user(email="x@example.test", password="Xy!12345abc")
+        theirs = fake_sub(other)
+        self.assertEqual(self.client.post(reverse("Manager:push_remove_device", args=[theirs.pk])).status_code, 404)
+        mine = fake_sub(self.user, 5)
+        self.client.post(reverse("Manager:push_remove_device", args=[mine.pk]))
+        self.assertFalse(type(mine).objects.filter(pk=mine.pk).exists())
+
+    def test_service_worker_and_manifest(self):
+        sw = self.client.get("/sw.js")
+        self.assertEqual(sw["Content-Type"], "application/javascript")
+        self.assertEqual(sw["Service-Worker-Allowed"], "/")
+        self.assertContains(sw, "showNotification")
+        manifest = self.client.get("/manifest.webmanifest").json()
+        self.assertEqual(manifest["start_url"], "/dashboard/")
+
+    def test_pages_include_push_setup(self):
+        for name in ["dashboard", "profile"]:
+            resp = self.client.get(reverse(f"Manager:{name}"))
+            self.assertContains(resp, 'data-public-key="test-public"', msg_prefix=name)
+            self.assertContains(resp, "push.js", msg_prefix=name)
+        self.assertContains(self.client.get(reverse("Manager:profile")), "Reminder notifications")

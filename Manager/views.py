@@ -146,13 +146,13 @@ class TaskListView(LoginRequiredMixin, ListView):
         if hasattr(self, '_task_form'):
             context["task_form"] = self._task_form
         else:
-            context["task_form"] = TaskForm()
+            context["task_form"] = TaskForm(user=user)
 
-        if edit_pk:
+        if edit_pk and not hasattr(self, '_task_form'):
             try:
                 task = Task.objects.get(pk=edit_pk, user=user)
                 context["edit_task"] = task
-                context["task_form"] = TaskForm(instance=task)
+                context["task_form"] = TaskForm(instance=task, user=user)
                 show_form = True
             except Task.DoesNotExist:
                 pass
@@ -172,13 +172,14 @@ class TaskListView(LoginRequiredMixin, ListView):
         if task_id:
             try:
                 task = Task.objects.get(pk=task_id, user=request.user)
-                form = TaskForm(request.POST, instance=task)
+                form = TaskForm(request.POST, instance=task, user=request.user)
             except Task.DoesNotExist:
                 messages.error(request, "❌ Task not found!")
                 return redirect("Manager:dashboard")
         else:
             title = request.POST.get("title")
-            if title and not request.POST.get("description"):
+            # Quick add: only a title was sent (no full form), so use sensible defaults.
+            if title and "due_date" not in request.POST:
                 task = Task.objects.create(
                     title=title,
                     user=request.user,
@@ -189,29 +190,27 @@ class TaskListView(LoginRequiredMixin, ListView):
                 )
                 messages.success(request, f"✅ Task '{title}' was created successfully!")
                 return redirect("Manager:dashboard")
-            form = TaskForm(request.POST)
+            form = TaskForm(request.POST, user=request.user)
 
         if form.is_valid():
             task = form.save(commit=False)
             task.user = request.user
             task.save()
-
-            tag_ids = request.POST.getlist("tags")
-            if tag_ids:
-                tags = Tag.objects.filter(id__in=tag_ids, user=request.user)
-                task.tags.set(tags)
-            else:
-                task.tags.clear()
+            form.save_m2m()  # tags (the form only offers the user's own tags)
 
             sync_series_from_task(task)
-            messages.success(request, "✅ Task saved successfully!")
+            note = f" Reminder: {task.reminder_description.lower()}." if task.reminder_at else ""
+            messages.success(request, f"✅ Task saved successfully!{note}")
             return redirect("Manager:dashboard")
         else:
-            messages.error(request, "❌ The form has errors, please try again.")
+            # Show the form again with its errors (a redirect would lose them).
+            messages.error(request, "❌ The form has errors, please check the fields below.")
             self._task_form = form
-            query = request.GET.copy()
-            query['show_form'] = '1'
-            return HttpResponseRedirect(f"{request.path}?{query.urlencode()}")
+            self.object_list = self.get_queryset()
+            context = self.get_context_data()
+            context["show_form"] = True
+            context["edit_task"] = form.instance if task_id else None
+            return self.render_to_response(context)
     
     def get(self , request , *args , **kwargs) :
         login_reward = request.user.daily_login_reward()
@@ -265,6 +264,16 @@ class TaskUpdateView(LoginRequiredMixin, UpdateView):
 
     def get_queryset(self):
         return Task.objects.filter(user=self.request.user)
+
+    def get(self, request, *args, **kwargs):
+        # Editing happens in the dashboard's task form (it has all the options).
+        task = self.get_object()
+        return redirect(f"{reverse_lazy('Manager:dashboard')}?edit={task.pk}")
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
 
     def form_valid(self, form):
         response = super().form_valid(form)

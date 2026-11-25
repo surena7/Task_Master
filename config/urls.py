@@ -19,12 +19,16 @@ from django.urls import path,include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
+from Manager import push_views
 
 
 
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    # Device notifications: the service worker must live at the site root to cover every page.
+    path("sw.js", push_views.service_worker, name="service_worker"),
+    path("manifest.webmanifest", push_views.manifest, name="web_manifest"),
     path("",include("web.urls")),
     path("dashboard/",include("Manager.urls")),
     # path("login/",auth_views.LoginView.as_view(

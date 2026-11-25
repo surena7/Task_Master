@@ -10,53 +10,104 @@ from .models import Announcement, CustomUser, Goal, RecurringTasks
 
 
 class TaskForm(forms.ModelForm):
+    # One simple menu instead of three reminder fields; mapped onto the model in save().
+    reminder = forms.ChoiceField(
+        choices=Task.REMINDER_PRESETS, required=False, initial="none", label="Reminder",
+        widget=forms.Select(attrs={"class": "form-select", "data-reminder-select": ""}),
+        help_text="You'll get a notification on every device where you turned reminders on.",
+    )
+
     class Meta:
         model = Task
-        fields = ["title", "priority", "description", "tags", "due_date", "start_date",
-                  "reminder_date", "reminder_type", "reminder_enabled", "finished"]
+        fields = ["title", "priority", "description", "tags", "due_date", "reminder", "reminder_date",
+                  "start_date", "finished"]
+        labels = {
+            "due_date": "Due date & time",
+            "reminder_date": "Remind me at",
+            "start_date": "Start date (optional)",
+        }
         widgets = {
             "title": forms.TextInput(attrs={"class": "form-control", "placeholder": "Task Title"}),
             "description": forms.Textarea(attrs={"class": "form-control", "placeholder": "A Description For Your Task ...", "rows": 4}),
             "priority": forms.Select(attrs={"class": "form-select"}),
-            "start_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}),
-            "due_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}),
-            "reminder_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}),
-            "reminder_enabled": forms.CheckboxInput(attrs={"class": "form-check-input"}),
-            "reminder_type": forms.Select(attrs={"class": "form-select"}),
+            "start_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "due_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "reminder_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local", "data-reminder-date": ""}, format="%Y-%m-%dT%H:%M"),
             "finished": forms.CheckboxInput(attrs={"class": "form-check"}),
             "tags": forms.SelectMultiple(attrs={"class": "form-select"}),
         }
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only offer the user's own tags.
+        owner = user or (self.instance.user if self.instance.pk else None)
+        self.fields["tags"].queryset = Tag.objects.filter(user=owner) if owner else Tag.objects.none()
+        # Show the task's current reminder in the menu.
+        task = self.instance
+        if task.pk and task.reminder_enabled and task.reminder_type != "none":
+            if task.reminder_type in ("custom", "on_time"):
+                current = task.reminder_type
+            else:
+                current = str(task.reminder_offset_minutes)
+                if current not in dict(Task.REMINDER_PRESETS):
+                    # An unusual offset (e.g. copied from a repeat schedule): keep it selectable.
+                    choices = list(self.fields["reminder"].choices)
+                    choices.insert(-1, (current, f"{task.reminder_offset_minutes} minutes before"))
+                    self.fields["reminder"].choices = choices
+            self.initial["reminder"] = current
+
+    def _due_date_changed(self, due_date):
+        """The form shows minutes only, so a due date within the same minute counts as unchanged."""
+        original = self.instance.due_date if self.instance.pk else None
+        if original is None or due_date is None:
+            return True
+        return abs((due_date - original).total_seconds()) >= 60
+
     def clean_due_date(self):
         due_date = self.cleaned_data.get("due_date")
-        if due_date and due_date < timezone.now():
-            raise forms.ValidationError("DueDate Can't Be In The Past!")
+        # Only check a due date the user actually changed, so overdue tasks can still be edited.
+        if due_date and due_date < timezone.now() and self._due_date_changed(due_date):
+            raise forms.ValidationError("The due date can't be in the past.")
+        if due_date and not self._due_date_changed(due_date):
+            due_date = self.instance.due_date  # keep the exact original time
         return due_date
 
-    def clean_reminder_date(self):
-        reminder_date = self.cleaned_data.get("reminder_date")
-        due_date = self.cleaned_data.get("due_date")
-        reminder_type = self.cleaned_data.get("reminder_type")
-        reminder_enabled = self.cleaned_data.get("reminder_enabled")
-
-        if reminder_enabled and reminder_type == "custom":
-            if not reminder_date:
-                raise forms.ValidationError("You Have To Set A Reminder Date!")
-            if due_date and reminder_date > due_date:
-                raise forms.ValidationError("Reminder Date Can't Be After Due Date!")
-            if reminder_date < timezone.now():
-                raise forms.ValidationError("Reminder Date Can't Be In The Past!")
-        elif reminder_enabled and reminder_type != "custom":
-            return None
-        return reminder_date
-
     def clean(self):
-        cleaned_data = super().clean()
-        reminder_enabled = cleaned_data.get("reminder_enabled")
-        reminder_type = cleaned_data.get("reminder_type")
-        if reminder_enabled and reminder_type == "none":
-            raise forms.ValidationError("Please Select A Reminder Type!")
-        return cleaned_data
+        cleaned = super().clean()
+        choice = cleaned.get("reminder") or "none"
+        due_date = cleaned.get("due_date")
+        reminder_date = cleaned.get("reminder_date")
+        now = timezone.now()
+        reminder_changed = bool({"reminder", "reminder_date"} & set(self.changed_data)) or self._due_date_changed(due_date)
+
+        if choice == "custom":
+            if not reminder_date:
+                self.add_error("reminder_date", "Pick the date and time for your reminder.")
+            elif due_date and reminder_date > due_date:
+                self.add_error("reminder_date", "The reminder can't be after the due date.")
+            elif reminder_date < now and reminder_changed:
+                self.add_error("reminder_date", "That time has already passed.")
+        else:
+            cleaned["reminder_date"] = None
+            if choice not in ("none", "on_time") and due_date and reminder_changed:
+                remind_at = due_date - timezone.timedelta(minutes=int(choice))
+                if remind_at < now:
+                    self.add_error("reminder", "That reminder time has already passed. Pick a shorter time before the due date.")
+        return cleaned
+
+    def save(self, commit=True):
+        task = super().save(commit=False)
+        choice = self.cleaned_data.get("reminder") or "none"
+        task.reminder_enabled = choice != "none"
+        if choice in ("none", "custom", "on_time"):
+            task.reminder_type = choice
+        else:
+            task.reminder_type = "before"
+            task.reminder_offset_minutes = int(choice)
+        if commit:
+            task.save()
+            self.save_m2m()
+        return task
 
 
 class TagsForm(forms.ModelForm):

@@ -67,6 +67,7 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             "goal_progress": round(goals.aggregate(p=Avg("progress_percentage"))["p"] or 0),
             "recurring_count": RecurringTasks.objects.filter(user=user, is_active=True).count(),
             "recent_done": tasks.filter(finished=True).order_by("-completed_at", "-pk")[:5],
+            "devices": user.push_subscriptions.all(),
             "is_last_superuser": user.is_superuser and not CustomUser.objects.filter(
                 is_superuser=True, is_active=True).exclude(pk=user.pk).exists(),
         })

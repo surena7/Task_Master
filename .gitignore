@@ -1,2 +1,5 @@
 *.sqlite3
 *venv/
+__pycache__/
+# Web Push private key (create with: python manage.py generate_vapid_keys)
+vapid_keys.json

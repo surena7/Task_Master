@@ -146,6 +146,30 @@
     <h2 class="section-title"><i class="fas fa-user-cog"></i> Edit your account</h2>
     <div class="settings-grid">
 
+        <!-- Notifications -->
+        <div class="card settings-card {% if open_section == 'notifications' %}highlight{% endif %}" id="notifications">
+            <h3><i class="fas fa-bell"></i> Reminder notifications</h3>
+            <p class="lead">Get task reminders as notifications on your phone or computer, even when TaskMaster isn't open. Turn them on once on each device you use.</p>
+            <div data-push-widget data-reload-on-change><div class="muted" style="font-size:.85rem;">Checking this device…</div></div>
+            {% if devices %}
+            <div style="margin-top:16px;">
+                <div class="muted" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">Your devices</div>
+                <ul class="done-list">
+                    {% for d in devices %}
+                    <li>
+                        <span><i class="fas {% if d.is_phone %}fa-mobile-alt{% else %}fa-desktop{% endif %}" style="color:var(--accent-2);width:18px;"></i> {{ d.device_name }}
+                            <span class="when">· added {{ d.created_at|date:"M d, Y" }}</span></span>
+                        <form method="post" action="{% url 'Manager:push_remove_device' d.pk %}" onsubmit="return confirm('Stop sending reminders to {{ d.device_name|escapejs }}?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn" style="padding:4px 10px;font-size:.75rem;" title="Remove this device"><i class="fas fa-times"></i></button>
+                        </form>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+
         <!-- Name -->
         {% with form=forms.details %}
         <div class="card settings-card {% if open_section == 'details' %}highlight{% endif %}" id="details">
