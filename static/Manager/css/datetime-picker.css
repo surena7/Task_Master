@@ -1,0 +1,123 @@
+/* ==================================================================
+   TaskMaster date & time picker (static/Manager/js/datetime-picker.js)
+   ================================================================== */
+.dtp-field { position: relative; }
+/* The real <input> stays in the form (it holds the value and the browser's
+   "required" message) but is invisible, under the button. */
+.dtp-native { position: absolute !important; left: 12px; bottom: 0; width: 1px !important; height: 1px !important;
+    opacity: 0; pointer-events: none; padding: 0 !important; border: 0 !important; }
+
+.dtp-trigger {
+    width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer;
+    padding: 11px 14px; border-radius: 12px; font: 500 .9rem 'Inter', sans-serif; color: #f0f3ff;
+    background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1);
+    transition: border-color .2s, background .2s, box-shadow .2s;
+}
+.dtp-trigger:hover { border-color: rgba(167, 139, 250, .5); background: rgba(124, 109, 240, .08); }
+.dtp-trigger:focus-visible, .dtp-trigger.open { outline: none; border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(124, 109, 240, .22); }
+.dtp-trigger .dtp-ico { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    background: linear-gradient(135deg, #7c6df0, #a78bfa); color: #fff; font-size: .85rem; }
+.dtp-trigger .dtp-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtp-trigger .dtp-text small { display: block; color: #8b97c2; font-size: .72rem; font-weight: 500; margin-top: 1px; }
+.dtp-trigger.empty .dtp-text { color: #8b97c2; }
+.dtp-trigger .dtp-clear { margin-left: auto; color: #8b97c2; padding: 4px 6px; border-radius: 6px; line-height: 1; }
+.dtp-trigger .dtp-clear:hover { color: #f0f3ff; background: rgba(255, 255, 255, .08); }
+.dtp-trigger.past .dtp-text small { color: #fbbf24; }
+
+/* ——— The popup ——— */
+.dtp-pop {
+    position: fixed; z-index: 2500; width: min(640px, calc(100vw - 24px)); color: #f0f3ff;
+    background: #121731; border: 1px solid rgba(167, 139, 250, .28); border-radius: 20px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .55); font-family: 'Inter', -apple-system, sans-serif;
+    opacity: 0; transform: translateY(8px) scale(.98); transition: opacity .2s ease, transform .25s cubic-bezier(.2, .9, .3, 1.2);
+}
+.dtp-pop.show { opacity: 1; transform: none; }
+/* When closed, the popup and its backdrop must not catch clicks (they only fade out). */
+.dtp-pop:not(.show), .dtp-backdrop:not(.show) { pointer-events: none; visibility: hidden; transition: opacity .2s ease, transform .25s ease, visibility 0s .25s; }
+.dtp-pop.date-only { width: min(340px, calc(100vw - 24px)); }
+.dtp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 10px; }
+.dtp-head .dtp-title { font-weight: 700; font-size: .95rem; }
+.dtp-head .dtp-summary { font-size: .82rem; color: #a78bfa; font-weight: 600; text-align: right; }
+.dtp-tabs { display: none; gap: 6px; padding: 0 18px 8px; }
+.dtp-tabs button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .1); background: transparent; color: #b7c1e6; font: 600 .82rem 'Inter', sans-serif; cursor: pointer; }
+.dtp-tabs button.on { background: rgba(124, 109, 240, .2); border-color: #a78bfa; color: #fff; }
+.dtp-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.dtp-pop.date-only .dtp-body { grid-template-columns: 1fr; }
+.dtp-pane { padding: 6px 18px 14px; }
+.dtp-pane + .dtp-pane { border-left: 1px solid rgba(255, 255, 255, .07); }
+
+/* Calendar */
+.dtp-cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dtp-cal-nav button { background: none; border: none; color: #d6dcf5; cursor: pointer; border-radius: 9px; font: 700 .92rem 'Inter', sans-serif; padding: 6px 10px; }
+.dtp-cal-nav button:hover { background: rgba(255, 255, 255, .07); }
+.dtp-cal-nav .dtp-nav-arrow { width: 32px; height: 32px; padding: 0; font-size: .8rem; }
+.dtp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.dtp-grid.months, .dtp-grid.years { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dtp-wd { text-align: center; font-size: .68rem; font-weight: 700; color: #6b7aa3; padding: 4px 0; text-transform: uppercase; letter-spacing: .04em; }
+.dtp-day, .dtp-cell {
+    aspect-ratio: 1; border: none; border-radius: 50%; background: transparent; color: #d6dcf5; cursor: pointer;
+    font: 500 .84rem 'Inter', sans-serif; display: flex; align-items: center; justify-content: center; position: relative;
+    transition: background .15s, color .15s, transform .15s;
+}
+.dtp-cell { aspect-ratio: auto; border-radius: 10px; padding: 12px 0; }
+.dtp-day:hover, .dtp-cell:hover { background: rgba(124, 109, 240, .16); }
+.dtp-day.other { color: #4b5578; }
+.dtp-day.today::after { content: ""; position: absolute; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: #6ee7b7; }
+.dtp-day.sel, .dtp-cell.sel { background: linear-gradient(135deg, #7c6df0, #a78bfa); color: #fff; font-weight: 700; box-shadow: 0 6px 16px rgba(124, 109, 240, .45); }
+.dtp-day.sel::after { background: #fff; }
+.dtp-day:focus-visible, .dtp-cell:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 1px; }
+.dtp-day.past { color: #6b7aa3; }
+
+.dtp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dtp-chip { border: 1px solid rgba(167, 139, 250, .3); background: rgba(255, 255, 255, .04); color: #d6dcf5; border-radius: 999px;
+    padding: 5px 10px; font: 500 .74rem 'Inter', sans-serif; cursor: pointer; transition: background .15s, border-color .15s; }
+.dtp-chip:hover { background: rgba(124, 109, 240, .18); border-color: #a78bfa; }
+
+/* Clock */
+.dtp-digital { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 10px; }
+.dtp-digital .dtp-num { font: 800 2.1rem 'Inter', sans-serif; font-variant-numeric: tabular-nums; background: none; border: none;
+    color: #8b97c2; cursor: pointer; padding: 2px 8px; border-radius: 10px; transition: color .15s, background .15s; }
+.dtp-digital .dtp-num.on { color: #fff; background: rgba(124, 109, 240, .2); }
+.dtp-digital .dtp-colon { font: 800 2rem 'Inter', sans-serif; color: #6b7aa3; }
+.dtp-ampm { display: flex; flex-direction: column; gap: 3px; margin-left: 6px; }
+.dtp-ampm button { border: 1px solid rgba(255, 255, 255, .12); background: transparent; color: #8b97c2; border-radius: 7px;
+    font: 700 .7rem 'Inter', sans-serif; padding: 3px 7px; cursor: pointer; }
+.dtp-ampm button.on { background: #6ee7b7; border-color: #6ee7b7; color: #0b0e1a; }
+.dtp-clock { display: block; width: 100%; max-width: 230px; margin: 0 auto; touch-action: none; user-select: none; cursor: pointer; border-radius: 50%; }
+.dtp-clock:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 3px; }
+.dtp-face { fill: rgba(255, 255, 255, .04); stroke: rgba(255, 255, 255, .08); }
+.dtp-tick { fill: #8b97c2; font: 600 13px 'Inter', sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .15s; }
+.dtp-tick.on { fill: #fff; }
+.dtp-dot { fill: rgba(255, 255, 255, .2); }
+.dtp-hand-group { transition: transform .35s cubic-bezier(.2, .9, .3, 1.2); transform-origin: 0 0; }
+.dtp-clock.dragging .dtp-hand-group { transition: none; }
+.dtp-hand { stroke: #a78bfa; stroke-width: 3; stroke-linecap: round; }
+.dtp-knob { fill: #7c6df0; filter: drop-shadow(0 0 8px rgba(124, 109, 240, .8)); }
+.dtp-knob-dot { fill: #fff; }
+.dtp-center { fill: #a78bfa; }
+.dtp-hint { text-align: center; font-size: .72rem; color: #6b7aa3; margin-top: 6px; }
+
+/* Footer */
+.dtp-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.dtp-warn { font-size: .76rem; color: #fbbf24; flex: 1; }
+.dtp-btn { border: none; border-radius: 10px; padding: 9px 16px; font: 600 .85rem 'Inter', sans-serif; cursor: pointer; }
+.dtp-btn.ghost { background: rgba(255, 255, 255, .06); color: #d6dcf5; }
+.dtp-btn.ghost:hover { background: rgba(255, 255, 255, .1); }
+.dtp-btn.primary { background: linear-gradient(135deg, #7c6df0, #a78bfa, #6ee7b7); color: #0b0e1a; }
+.dtp-btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+
+.dtp-backdrop { position: fixed; inset: 0; z-index: 2499; background: rgba(5, 7, 16, .35); opacity: 0; transition: opacity .2s; }
+.dtp-backdrop.show { opacity: 1; }
+
+/* Phones: a bottom sheet with Date / Time tabs */
+@media (max-width: 640px) {
+    .dtp-pop, .dtp-pop.date-only { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; border-radius: 20px 20px 0 0; max-height: 92vh; overflow-y: auto; }
+    .dtp-tabs { display: flex; }
+    .dtp-pop:not(.date-only) .dtp-body { grid-template-columns: 1fr; }
+    .dtp-pop:not(.date-only) .dtp-pane + .dtp-pane { border-left: none; }
+    .dtp-pop[data-tab="date"] .dtp-pane-time, .dtp-pop[data-tab="time"] .dtp-pane-date { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dtp-pop, .dtp-hand-group, .dtp-backdrop { transition: none !important; }
+}

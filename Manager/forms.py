@@ -31,8 +31,8 @@ class TaskForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"class": "form-control", "placeholder": "A Description For Your Task ...", "rows": 4}),
             "priority": forms.Select(attrs={"class": "form-select"}),
             "start_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
-            "due_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
-            "reminder_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local", "data-reminder-date": ""}, format="%Y-%m-%dT%H:%M"),
+            "due_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local", "data-dtp-future": ""}, format="%Y-%m-%dT%H:%M"),
+            "reminder_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local", "data-reminder-date": "", "data-dtp-future": ""}, format="%Y-%m-%dT%H:%M"),
             "finished": forms.CheckboxInput(attrs={"class": "form-check"}),
             "tags": forms.SelectMultiple(attrs={"class": "form-select"}),
         }

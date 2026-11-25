@@ -100,7 +100,7 @@
                     <span class="label">Due Date</span>
                     <span class="value">
                         {% if task.due_date %}
-                            {{ task.due_date|date:"M d, Y H:i" }}
+                            {{ task.due_date|date:"l, M d, Y · g:i A" }}
                             {% if task.due_date < now and not task.finished %}
                                 <span style="color:#f87171; font-size:0.8rem; margin-left:6px;">(Overdue)</span>
                             {% endif %}
@@ -115,7 +115,7 @@
                     <span class="label">Start Date</span>
                     <span class="value">
                         {% if task.start_date %}
-                            {{ task.start_date|date:"M d, Y H:i" }}
+                            {{ task.start_date|date:"l, M d, Y · g:i A" }}
                         {% else %}
                             <span style="color:var(--text-muted);">Not set</span>
                         {% endif %}
@@ -151,7 +151,7 @@
                                 <i class="fas fa-bell"></i> {{ task.reminder_description }}
                             </span>
                             <span style="margin-left:8px; color:var(--text-secondary); font-size:0.9rem;">
-                                {{ task.reminder_at|date:"M d, Y H:i" }}
+                                {{ task.reminder_at|date:"M d, Y · g:i A" }}
                             </span>
                             {% if task.reminder_sent %}
                                 <span style="margin-left:8px; color:var(--accent-3); font-size:0.8rem;">

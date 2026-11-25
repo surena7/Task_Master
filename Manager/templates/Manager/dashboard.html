@@ -1182,7 +1182,7 @@
                             <div class="title {% if task.finished %}done{% endif %}" style="padding-bottom: 5px;"><h3>{{ task.title }}</h3></div>
                             </a>
                             <div class="meta">
-                                <span>Due: {{ task.due_date|date:"M d, Y H:i" }}</span>
+                                <span>Due: {{ task.due_date|date:"D, M d, Y · g:i A" }}</span>
                                 {% if task.finished %}
                                     <span class="tag done-tag">Done</span>
                                 {% elif task.due_date < now %}
@@ -1485,5 +1485,6 @@
 
     {% include "Manager/_achievement_unlock.html" %}
     {% include "Manager/_tour.html" %}
+    {% include "Manager/_datetime_picker.html" %}
 </body>
 </html>

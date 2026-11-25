@@ -1333,3 +1333,58 @@ class OverlayCoordinationTests(TestCase):
         self.assertIn('TMOverlay.release("tour")', tour)
         overlay = (js_dir / "overlay.js").read_text(encoding="utf-8")
         self.assertIn("PRIORITY = { modal: 100, tour: 50, achievements: 20 }", overlay)
+
+
+@FAST_HASHER
+class DateTimePickerTests(TestCase):
+    """Exact due times (e.g. 9:01 PM) are saved and shown; the picker is on every date form."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="clock@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        self.day = (timezone.localdate() + timedelta(days=2)).isoformat()
+
+    def test_task_due_at_an_exact_minute(self):
+        self.client.post(reverse("Manager:dashboard"), {
+            "title": "Call grandma", "priority": "3", "due_date": f"{self.day}T21:01", "reminder": "none"})
+        task = Task.objects.get()
+        local = timezone.localtime(task.due_date)
+        self.assertEqual((local.hour, local.minute), (21, 1))
+        # Shown in 12-hour time…
+        self.assertContains(self.client.get(reverse("Manager:dashboard")), "9:01 PM")
+        self.assertContains(self.client.get(reverse("Manager:task_detail", args=[task.pk])), "9:01 PM")
+        # …and the edit form gives the picker the exact value back.
+        edit = self.client.get(reverse("Manager:dashboard") + f"?edit={task.pk}")
+        self.assertContains(edit, f'value="{self.day}T21:01"')
+
+    def test_reminder_at_an_exact_minute(self):
+        self.client.post(reverse("Manager:dashboard"), {
+            "title": "Pills", "priority": "3", "due_date": f"{self.day}T21:30",
+            "reminder": "custom", "reminder_date": f"{self.day}T21:01"})
+        self.assertEqual(timezone.localtime(Task.objects.get().reminder_at).strftime("%H:%M"), "21:01")
+
+    def test_picker_is_loaded_where_dates_are_picked(self):
+        pages = [reverse("Manager:dashboard") + "?show_form=1", reverse("Manager:goal_create")]
+        task = Task.objects.create(user=self.user, title="R", due_date=timezone.now() + timedelta(days=1))
+        pages.append(reverse("Manager:recurring_create", args=[task.pk]))
+        for url in pages:
+            html = self.client.get(url).content.decode()
+            self.assertIn("datetime-picker.js", html, url)
+            self.assertIn("datetime-picker.css", html, url)
+
+    def test_due_and_reminder_fields_warn_about_the_past(self):
+        html = self.client.get(reverse("Manager:dashboard") + "?show_form=1").content.decode()
+        import re
+        for name in ("due_date", "reminder_date"):
+            tag = re.search(rf'<input[^>]*name="{name}"[^>]*>', html).group(0)
+            self.assertIn("data-dtp-future", tag, name)
+            self.assertIn('type="datetime-local"', tag, name)
+        start = re.search(r'<input[^>]*name="start_date"[^>]*>', html).group(0)
+        self.assertNotIn("data-dtp-future", start)
+
+    def test_goal_dates_still_save(self):
+        self.client.post(reverse("Manager:goal_create"), {
+            "title": "Learn Spanish", "status": "pending", "priority": 2, "progress_percentage": 0,
+            "start_date": self.day, "due_date": "2027-06-30"})
+        goal = Goal.objects.get()
+        self.assertEqual(goal.due_date.isoformat(), "2027-06-30")

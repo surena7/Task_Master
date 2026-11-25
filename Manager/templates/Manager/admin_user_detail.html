@@ -194,7 +194,7 @@
                 <li>
                     <div style="min-width:0;">
                         <div class="title">{{ task.title }}</div>
-                        <div class="meta">Due {{ task.due_date|date:"M d, Y H:i" }} · {{ task.get_priority_display }}</div>
+                        <div class="meta">Due {{ task.due_date|date:"M d, Y · g:i A" }} · {{ task.get_priority_display }}</div>
                     </div>
                     <div class="right">
                         {% if task.recurring_series %}<span class="pill muted" title="Recurring"><i class="fas fa-rotate"></i></span>{% endif %}
