@@ -1,7 +1,10 @@
 """The logged-in user's own profile: account info, stats and self-service editing."""
 from django.contrib import messages
 from django.contrib.auth import logout, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
 from django.db.models import Avg, Q
 from django.shortcuts import redirect
 from django.utils import timezone
@@ -10,6 +13,7 @@ from django.views.generic import TemplateView
 from .forms import (
     DeleteAccountForm, EmailChangeForm, ProfileDetailsForm, ProfilePasswordForm, UsernameChangeForm,
 )
+from .achievements import ACHIEVEMENTS, achievement_overview, check_achievements
 from .models import CustomUser, Goal, RecurringTasks, Task
 
 
@@ -41,6 +45,8 @@ class ProfileView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, bound_forms=None, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
+        check_achievements(user)
+        context["achievements"] = achievement_overview(user)
         forms = {name: make(user) for name, make in self.FORMS.items()}
         forms.update(bound_forms or {})  # a form that failed keeps its input and errors
 
@@ -137,6 +143,13 @@ class PlayerProfileView(LoginRequiredMixin, TemplateView):
             return self.render_to_response({"not_available": True}, status=404)
         return self.render_to_response(self.get_context_data(player=player))
 
+    @staticmethod
+    def unlocked_badges(player):
+        """The player's unlocked achievements, toughest first."""
+        from .models import UserAchievement
+        defs = [ua.definition for ua in UserAchievement.objects.filter(user=player) if ua.definition]
+        return sorted(defs, key=lambda a: -a.tier_rank)
+
     def get_context_data(self, player=None, **kwargs):
         context = super().get_context_data(**kwargs)
         place, ranked = leaderboard_place(player)
@@ -151,5 +164,28 @@ class PlayerProfileView(LoginRequiredMixin, TemplateView):
             "my_place": my_place,
             "points_gap": player.scores - self.request.user.scores,
             "points_gap_abs": abs(player.scores - self.request.user.scores),
+            "player_achievements": self.unlocked_badges(player),
+            "achievement_total": len(ACHIEVEMENTS),
         })
         return context
+
+
+@login_required
+@require_POST
+def achievements_seen(request):
+    """Called after the unlock animation has been shown."""
+    from .models import UserAchievement
+    count = UserAchievement.objects.filter(user=request.user, seen=False).update(seen=True)
+    return JsonResponse({"ok": True, "seen": count})
+
+
+@login_required
+@require_POST
+def tutorial_done(request):
+    """The guided tour was finished (or skipped)."""
+    user = request.user
+    skipped = request.POST.get("skipped") == "1"
+    user.tutorial_completed_at = timezone.now()
+    user.tutorial_skipped = skipped
+    user.save(update_fields=["tutorial_completed_at", "tutorial_skipped"])
+    return JsonResponse({"ok": True, "skipped": skipped})

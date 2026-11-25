@@ -11,7 +11,9 @@
 
     <!-- Font Awesome 6 (free) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <script src="{% static 'Manager/js/overlay.js' %}"></script>
     <link rel="stylesheet" href="{% static 'Manager/css/streak.css' %}" />
+    <link rel="stylesheet" href="{% static 'Manager/css/achievements.css' %}" />
     {% include "Manager/_push_head.html" %}
 
     <style>
@@ -1002,7 +1004,7 @@
     <aside class="sidebar">
         <div class="logo"><i class="fas fa-tasks"></i></div>
 
-        <nav>
+        <nav data-tour="sidebar">
             <a href="{% url 'Manager:dashboard' %}" class="active">
                 <i class="fas fa-th-large"></i>
                 <span class="tooltip">Dashboard</span>
@@ -1040,7 +1042,7 @@
                 {% csrf_token %}
                 <button type="submit"><i class="fas fa-sign-out-alt"></i></button>
             </form>
-            <a href="{% url 'Manager:profile' %}" class="avatar" title="Your profile">
+            <a href="{% url 'Manager:profile' %}" class="avatar" title="Your profile" data-tour="avatar">
                 {{ request.user.username|slice:":2"|upper }}
             </a>
         </div>
@@ -1058,7 +1060,7 @@
             </div>
         <div class="actions">
                 <!-- Filter form (GET) -->
-            <form method="get" action="{% url 'Manager:dashboard' %}" class="filter-form">
+            <form method="get" action="{% url 'Manager:dashboard' %}" class="filter-form" data-tour="filters">
                 {{ form.date_filter }}
                 {{ form.priority_filter }}
                 {{ form.tag_filter }}
@@ -1092,7 +1094,7 @@
 
         <!-- Quick Actions -->
         <div class="quick-actions fade-in">
-            <a href="?show_form=1" class="btn btn-primary">
+            <a href="?show_form=1" class="btn btn-primary" data-tour="new-task">
                 <i class="fas fa-plus"></i> New Task
             </a>
             <a href="{% url 'Manager:goallist' %}" class="btn">
@@ -1100,6 +1102,9 @@
             </a>
             <a href="?show_tag_form=1" class="btn">
                 <i class="fas fa-tags"></i> Add Tag
+            </a>
+            <a href="?tour=start" class="btn" title="Take a guided tour of TaskMaster">
+                <i class="fas fa-route"></i> Tour
             </a>
             <a href="{% url "Manager:leader-board" %}" class="btn" style="margin-left:auto;">
                 <i class="fas fa-trophy"></i> Leaderboard
@@ -1117,7 +1122,7 @@
         <!-- Stats Row -->
         <div class="stats-row fade-in">
             {% with streak=request.user.streak %}
-            <div class="stat-item streak-stat{% if request.user.streak_at_risk %} at-risk{% endif %}">
+            <div data-tour="streak" class="stat-item streak-stat{% if request.user.streak_at_risk %} at-risk{% endif %}">
                 <div class="streak-stat-flame">{% streak_flame streak size="md" at_risk=request.user.streak_at_risk %}</div>
                 <div>
                     <div class="stat-label">Daily Streak</div>
@@ -1156,7 +1161,7 @@
         <div class="dashboard-grid fade-in">
 
             <!-- TASK LIST -->
-            <section class="task-section">
+            <section class="task-section" data-tour="tasks">
                 <div class="section-header">
                     <h3><i class="fas fa-list-check" style="color:var(--accent-2);margin-right:8px;"></i>Your Tasks</h3>
                     <span class="count">{{ tasks|length }} tasks</span>
@@ -1281,7 +1286,7 @@
                 </div>
 
                 <!-- Recurring Tasks (sample) -->
-                <div class="sidebar-card">
+                <div class="sidebar-card" data-tour="recurring">
                     <div class="card-title">
                         <span><i class="fas fa-rotate" style="color:var(--accent-2);margin-right:6px;"></i>Recurring</span>
                         <span class="badge-count">{{ recurring_tasks|length }}</span>
@@ -1345,6 +1350,7 @@
 
     <!-- Task Form Modal (Create / Edit) -->
     {% if show_form %}
+    <script>window.TMOverlay && TMOverlay.hold('task-form');</script>
     <div class="modal-overlay" style="display:flex;">
         <div class="modal">
             <div class="modal-header">
@@ -1387,6 +1393,7 @@
 
     <!-- Tag Form Modal -->
     {% if show_tag_form %}
+    <script>window.TMOverlay && TMOverlay.hold('tag-form');</script>
     <div class="modal-overlay" style="display:flex;">
         <div class="modal">
             <div class="modal-header">
@@ -1476,5 +1483,7 @@
 
     </script>
 
+    {% include "Manager/_achievement_unlock.html" %}
+    {% include "Manager/_tour.html" %}
 </body>
 </html>

@@ -1035,3 +1035,301 @@ class PushEndpointTests(TestCase):
             self.assertContains(resp, 'data-public-key="test-public"', msg_prefix=name)
             self.assertContains(resp, "push.js", msg_prefix=name)
         self.assertContains(self.client.get(reverse("Manager:profile")), "Reminder notifications")
+
+
+@FAST_HASHER
+class AchievementTests(TestCase):
+    """Unlocking achievements, tiers, the profile section and the unlock popup."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="ach@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+
+    def codes(self):
+        from .models import UserAchievement
+        return set(UserAchievement.objects.filter(user=self.user).values_list("code", flat=True))
+
+    def test_definitions_are_valid(self):
+        from .achievements import ACHIEVEMENTS, TIERS, user_metrics
+        codes = [a.code for a in ACHIEVEMENTS]
+        self.assertEqual(len(codes), len(set(codes)), "codes must be unique")
+        metrics = user_metrics(self.user)
+        for a in ACHIEVEMENTS:
+            self.assertIn(a.tier, TIERS, a.code)
+            self.assertIn(a.metric, metrics, a.code)
+            self.assertTrue(a.icon and a.name and a.description, a.code)
+        self.assertEqual({a.tier for a in ACHIEVEMENTS}, set(TIERS))  # every tier is used
+
+    def test_nothing_unlocked_for_a_new_user(self):
+        from .achievements import check_achievements
+        CustomUser.objects.create_user(email="leader@example.test", password="x", scores=500)
+        for i in range(10):
+            CustomUser.objects.create_user(email=f"other{i}@example.test", password="x", scores=100 + i)
+        self.assertEqual(check_achievements(self.user), [])
+
+    def test_completing_first_task_unlocks_first_step(self):
+        task = Task.objects.create(user=self.user, title="T", due_date=timezone.now() + timedelta(days=1))
+        self.client.post(reverse("Manager:complete_task", args=[task.pk]))
+        self.assertIn("first_task", self.codes())
+
+    def test_thresholds(self):
+        from .achievements import check_achievements
+        self.user.scores = 120
+        self.user.longest_streak = 8
+        self.user.total_completed_tasks = 55
+        self.user.save()
+        new = {ua.code for ua in check_achievements(self.user)}
+        for code in ("points_100", "streak_3", "streak_7", "first_task", "tasks_10", "tasks_50"):
+            self.assertIn(code, new)
+        for code in ("points_500", "streak_30", "tasks_200"):
+            self.assertNotIn(code, new)
+        self.assertEqual(check_achievements(self.user), [])  # never unlocked twice
+
+    def test_goals_tags_recurring_and_rank(self):
+        from .achievements import check_achievements
+        Goal.objects.create(user=self.user, title="G", status="completed")
+        for i in range(5):
+            Tag.objects.create(user=self.user, name=f"t{i}")
+        task = Task.objects.create(user=self.user, title="R", due_date=timezone.now() + timedelta(days=1))
+        rec = RecurringTasks.objects.create(user=self.user, title="R")
+        task.recurring_series = rec
+        task.save()
+        check_achievements(self.user)  # the user is alone, so also #1
+        self.assertTrue({"first_goal", "goal_done", "tags_5", "first_recurring", "top_10", "rank_1"} <= self.codes())
+
+    def test_time_of_day_achievements(self):
+        from .achievements import check_achievements
+        local_morning = timezone.localtime().replace(hour=6, minute=30)
+        Task.objects.create(user=self.user, title="Run", due_date=local_morning, finished=True, completed_at=local_morning)
+        check_achievements(self.user)
+        self.assertIn("early_bird", self.codes())
+        self.assertNotIn("night_owl", self.codes())
+
+    def test_profile_shows_eight_then_more_button(self):
+        resp = self.client.get(reverse("Manager:profile"))
+        ach = resp.context["achievements"]
+        self.assertEqual(ach["total"], 26)
+        self.assertContains(resp, 'id="achMore"')
+        self.assertContains(resp, "Show all achievements (18 more)")
+        self.assertEqual(resp.content.decode().count("ach-hidden"), 18)
+
+    def test_profile_orders_unlocked_toughest_first(self):
+        from .achievements import achievement_overview, check_achievements
+        self.user.scores = 1200
+        self.user.total_completed_tasks = 1
+        self.user.save()
+        check_achievements(self.user)
+        items = achievement_overview(self.user)["items"]
+        self.assertTrue(items[0]["unlocked"])
+        # Alone on the leaderboard, so also #1: "Champion" (platinum) comes before gold and bronze ones.
+        self.assertEqual([i["a"].tier for i in items[:2]], ["platinum", "gold"])
+        unlocked = [i for i in items if i["unlocked"]]
+        self.assertEqual(items[:len(unlocked)], unlocked)
+
+    def test_unlock_popup_shows_once(self):
+        self.user.scores = 150
+        self.user.save()
+        resp = self.client.get(reverse("Manager:dashboard"))
+        self.assertContains(resp, "Achievement unlocked")
+        self.assertContains(resp, "Century")
+        self.client.post(reverse("Manager:achievements_seen"))
+        self.assertNotContains(self.client.get(reverse("Manager:dashboard")), 'id="achUnlock"')
+
+    def test_popup_shows_three_then_summary(self):
+        self.user.scores = 1200          # 3 point achievements
+        self.user.total_completed_tasks = 60  # + 3 task achievements
+        self.user.save()
+        resp = self.client.get(reverse("Manager:profile"))
+        html = resp.content.decode()
+        self.assertEqual(html.count("data-ach-card hidden"), 4)  # 3 cards + "+N more"
+        self.assertIn("more achievement", html)
+
+    def test_badges_render_with_tier_shape_and_lock(self):
+        from django.template import Context, Template
+        from .achievements import BY_CODE
+        tpl = Template("{% load achievement_tags %}{% achievement_badge a unlocked=u size='md' %}")
+        gold = tpl.render(Context({"a": BY_CODE["tasks_200"], "u": True}))
+        locked = tpl.render(Context({"a": BY_CODE["streak_100"], "u": False}))
+        self.assertIn("ach-gold", gold)
+        self.assertIn("fa-cogs", gold)
+        self.assertNotIn("fa-lock", gold)
+        self.assertIn("ach-diamond", locked)
+        self.assertIn("ach-locked", locked)
+        self.assertIn("fa-lock", locked)
+
+    def test_player_profile_shows_unlocked_badges(self):
+        from .models import UserAchievement
+        other = CustomUser.objects.create_user(email="star@example.test", password="x", scores=999)
+        UserAchievement.objects.create(user=other, code="points_500", seen=True)
+        resp = self.client.get(reverse("Manager:player_profile", args=[other.pk]))
+        self.assertContains(resp, "High Scorer")
+        self.assertEqual(len(resp.context["player_achievements"]), 1)
+
+
+@FAST_HASHER
+class TutorialTests(TestCase):
+    """The guided tour for new users."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="new@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+
+    def config(self, url):
+        resp = self.client.get(url)
+        return resp, resp.context["tour_config"]
+
+    def test_new_users_get_the_tour_automatically(self):
+        resp, cfg = self.config(reverse("Manager:dashboard"))
+        self.assertTrue(cfg["autostart"])
+        self.assertEqual(cfg["page"], "dashboard")
+        self.assertContains(resp, 'id="tm-tour-config"')
+        self.assertContains(resp, "tour.js")
+
+    def test_skip_or_finish_stops_autostart(self):
+        self.client.post(reverse("Manager:tutorial_done"), {"skipped": "1"})
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.tutorial_completed_at)
+        self.assertTrue(self.user.tutorial_skipped)
+        _, cfg = self.config(reverse("Manager:dashboard"))
+        self.assertFalse(cfg["autostart"])
+        self.client.post(reverse("Manager:tutorial_done"), {"skipped": "0"})
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.tutorial_skipped)
+
+    def test_done_endpoint_needs_login_and_post(self):
+        self.assertEqual(self.client.get(reverse("Manager:tutorial_done")).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.post(reverse("Manager:tutorial_done")).status_code, 302)
+
+    def test_page_keys(self):
+        for name, key in [("dashboard", "dashboard"), ("goallist", "goals"), ("leader-board", "leaderboard"), ("profile", "profile")]:
+            _, cfg = self.config(reverse(f"Manager:{name}"))
+            self.assertEqual(cfg["page"], key, name)
+        self.assertEqual(self.client.get(reverse("Manager:control_panel")).status_code, 403)  # not a superuser
+
+    def test_every_tour_target_exists_on_its_page(self):
+        import re
+        from django.conf import settings as dj_settings
+        js = (dj_settings.BASE_DIR / "static" / "Manager" / "js" / "tour.js").read_text(encoding="utf-8")
+        steps = re.findall(r'page: "(\w+)", target: \'\[data-tour="([\w-]+)"\]\'', js)
+        self.assertGreaterEqual(len(steps), 10)
+        urls = {"dashboard": "dashboard", "goals": "goallist", "leaderboard": "leader-board", "profile": "profile"}
+        pages = {key: self.client.get(reverse(f"Manager:{name}")).content.decode() for key, name in urls.items()}
+        for page, target in steps:
+            self.assertIn(f'data-tour="{target}"', pages[page], f"{target} missing on {page}")
+
+    def test_replay_links(self):
+        self.assertContains(self.client.get(reverse("Manager:dashboard")), 'href="?tour=start"')
+        self.assertContains(self.client.get(reverse("Manager:profile")), "?tour=start")
+
+    def test_existing_users_were_marked_as_done_by_migration(self):
+        import importlib
+        from django.apps import apps as real_apps
+        migration = importlib.import_module("Manager.migrations.0011_tutorial")
+        CustomUser.objects.filter(pk=self.user.pk).update(tutorial_completed_at=None, tutorial_skipped=False)
+        migration.existing_users_have_seen_it(real_apps, None)
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.tutorial_completed_at)
+        self.assertTrue(self.user.tutorial_skipped)
+
+    def test_signup_logs_you_in_and_starts_the_tour(self):
+        # Regression: sign-up used to save the form twice, which logged the new user out again.
+        self.client.logout()
+        self.client.post(reverse("Manager:register"), {
+            "email": "fresh@example.test", "password1": "Tasky!Pass123", "password2": "Tasky!Pass123"})
+        resp = self.client.get(reverse("Manager:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.context["tour_config"]["autostart"])
+
+
+@FAST_HASHER
+class PointRulesTests(TestCase):
+    """The rules the tour explains: +5 per task (first 10 a day), +10 at the 3rd task, +5 first visit."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="pts@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+
+    def complete(self, n):
+        for i in range(n):
+            t = Task.objects.create(user=self.user, title=f"T{i}", due_date=timezone.now() + timedelta(days=1))
+            self.client.post(reverse("Manager:complete_task", args=[t.pk]))
+        self.user.refresh_from_db()
+
+    def test_the_example_day_from_the_tour(self):
+        self.client.get(reverse("Manager:dashboard"))   # first visit today: +5
+        self.complete(3)                                  # 3 × 5 + 10 bonus
+        self.assertEqual(self.user.scores, 30)
+
+    def test_daily_maximum_is_65(self):
+        self.client.get(reverse("Manager:dashboard"))
+        self.complete(12)                                 # tasks 11 and 12 earn nothing
+        self.assertEqual(self.user.scores, 65)
+        self.assertEqual(self.user.total_completed_tasks, 12)
+
+    def test_visit_bonus_only_once_a_day(self):
+        self.client.get(reverse("Manager:dashboard"))
+        self.client.get(reverse("Manager:dashboard"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.scores, 5)
+
+    def test_tour_text_matches_these_rules(self):
+        from django.conf import settings as dj_settings
+        js = (dj_settings.BASE_DIR / "static" / "Manager" / "js" / "tour.js").read_text(encoding="utf-8")
+        for fact in ('"+5", "for every task you complete"', "first 10 tasks", '"+10", "daily bonus"', "3rd task",
+                     '"+5", "daily visit"', "<b>30 points</b>", "<b>65</b>"):
+            self.assertIn(fact, js)
+
+    def test_tour_has_points_step_and_review_question(self):
+        from django.conf import settings as dj_settings
+        js = (dj_settings.BASE_DIR / "static" / "Manager" / "js" / "tour.js").read_text(encoding="utf-8")
+        self.assertIn('type: "points"', js)
+        self.assertIn("Did that all make sense?", js)
+        self.assertIn('data-tour-act="review"', js)
+        self.assertIn("back to the questions", js)
+        topics = __import__("re").findall(r'topic: "([^"]+)"', js)
+        self.assertIn("Earning points", topics)
+        self.assertGreaterEqual(len(topics), 8)
+
+
+@FAST_HASHER
+class OverlayCoordinationTests(TestCase):
+    """The tour, the achievement popup and the form modals must never open at the same time."""
+
+    def setUp(self):
+        # A brand-new user who also has an achievement waiting: the situation that used to clash.
+        self.user = CustomUser.objects.create_user(email="clash@example.test", password="Xy!12345abc", scores=150)
+        self.client.force_login(self.user)
+
+    def html(self, name, query=""):
+        return self.client.get(reverse(f"Manager:{name}") + query).content.decode()
+
+    def test_coordinator_loads_before_the_layers_on_every_page(self):
+        for name in ("dashboard", "profile", "leader-board", "goallist"):
+            html = self.html(name)
+            self.assertIn("Manager/js/overlay.js", html, name)
+            start = html.index("Manager/js/overlay.js")
+            self.assertLess(start, html.index("</head>"), f"{name}: overlay.js must load in <head>")
+            if "tour.js" in html:
+                self.assertLess(start, html.index("tour.js"), name)
+
+    def test_tour_and_achievements_on_the_same_page_both_wait_their_turn(self):
+        html = self.html("dashboard")
+        self.assertIn('id="tm-tour-config"', html)       # the tour wants to start…
+        self.assertIn('id="achUnlock"', html)            # …and an achievement is waiting
+        self.assertIn("TMOverlay.request('achievements'", html)
+        self.assertNotIn("setTimeout(function () { layer.hidden = false; next(); }, 450)", html)
+
+    def test_open_forms_hold_the_screen(self):
+        self.assertIn("TMOverlay.hold('task-form')", self.html("dashboard", "?show_form=1"))
+        self.assertIn("TMOverlay.hold('tag-form')", self.html("dashboard", "?show_tag_form=1"))
+        self.assertNotIn("TMOverlay.hold(", self.html("dashboard"))
+
+    def test_scripts_use_the_coordinator(self):
+        from django.conf import settings as dj_settings
+        js_dir = dj_settings.BASE_DIR / "static" / "Manager" / "js"
+        tour = (js_dir / "tour.js").read_text(encoding="utf-8")
+        self.assertIn('TMOverlay.request("tour"', tour)
+        self.assertIn('TMOverlay.release("tour")', tour)
+        overlay = (js_dir / "overlay.js").read_text(encoding="utf-8")
+        self.assertIn("PRIORITY = { modal: 100, tour: 50, achievements: 20 }", overlay)

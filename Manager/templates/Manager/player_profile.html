@@ -1,5 +1,5 @@
 {% extends "Manager/app_base.html" %}
-{% load streak_tags %}
+{% load streak_tags achievement_tags %}
 
 {% block title %}Task Master · {% if player %}{{ player.username }}{% else %}Player{% endif %}{% endblock %}
 
@@ -90,6 +90,18 @@
         <div class="stat"><div class="label">Tasks completed</div><div class="value">{{ player.total_completed_tasks }}</div><div class="hint">all time</div></div>
         <div class="stat"><div class="label">Goals reached</div><div class="value">{{ goals_completed }}</div><div class="hint">{{ goals_active }} in progress</div></div>
         <div class="stat"><div class="label">Best streak</div><div class="value">{{ player.longest_streak }}</div><div class="hint">days in a row</div></div>
+    </div>
+
+    <!-- Achievements -->
+    <div class="card" style="margin-bottom:16px;">
+        <h3><i class="fas fa-award"></i> Achievements <span class="muted" style="font-weight:400;font-size:.85rem;">· {{ player_achievements|length }} / {{ achievement_total }}</span></h3>
+        {% if player_achievements %}
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+                {% for a in player_achievements %}{% achievement_badge a size="md" %}{% endfor %}
+            </div>
+        {% else %}
+            <div class="muted" style="font-size:.86rem;">No achievements unlocked yet.</div>
+        {% endif %}
     </div>
 
     <!-- You vs them -->

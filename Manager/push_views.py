@@ -40,6 +40,8 @@ def subscribe(request):
             "user_agent": request.META.get("HTTP_USER_AGENT", "")[:400],
         },
     )
+    from .achievements import check_achievements
+    check_achievements(request.user)  # "Always in the Loop"
     return JsonResponse({"ok": True, "created": created, "device": sub.device_name, "id": sub.pk})
 
 

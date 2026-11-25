@@ -1,5 +1,5 @@
 {% extends "Manager/app_base.html" %}
-{% load streak_tags %}
+{% load streak_tags achievement_tags %}
 
 {% block title %}Task Master · Your Profile{% endblock %}
 
@@ -111,6 +111,45 @@
         <div class="stat"><div class="label">Recurring</div><div class="value">{{ recurring_count }}</div><div class="hint">active schedule{{ recurring_count|pluralize }}</div></div>
     </div>
 
+    <!-- ====== Achievements ====== -->
+    {% with ach=achievements %}
+    <div class="card settings-card" id="achievements" data-tour="achievements" style="margin-bottom:16px;">
+        <h3><i class="fas fa-award"></i> Achievements</h3>
+        <div class="ach-summary">
+            <div class="count">{{ ach.unlocked_count }} <span>/ {{ ach.total }} unlocked</span></div>
+            <div class="bar" role="progressbar" aria-valuenow="{{ ach.percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ ach.percent }}%;"></span></div>
+            <div class="ach-tiers">
+                {% for code, t in ach.tiers.items %}<span class="ach-tier ach-{{ code }}" title="{{ t.name }} achievements">{{ t.name }} {{ t.have }}/{{ t.total }}</span>{% endfor %}
+            </div>
+        </div>
+        <div class="ach-grid" id="achGrid">
+            {% for item in ach.items %}
+            <div class="ach-card ach-{{ item.a.tier }}{% if not item.unlocked %} locked{% endif %}{% if forloop.counter > 8 %} ach-hidden{% endif %}">
+                {% achievement_badge item.a unlocked=item.unlocked size="md" %}
+                <div class="info">
+                    <div class="name">{{ item.a.name }}</div>
+                    <div class="desc">{{ item.a.description }}</div>
+                    <div class="meta">
+                        <span class="ach-tier">{{ item.a.tier_name }}</span>
+                        {% if item.unlocked %}<span><i class="fas fa-check" style="color:var(--accent-3);"></i> {{ item.unlocked_at|date:"M d, Y" }}</span>
+                        {% else %}<span>{{ item.progress_text }}</span>{% endif %}
+                    </div>
+                    {% if not item.unlocked %}<div class="prog"><span style="width:{{ item.progress }}%;"></span></div>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% if ach.items|length > 8 %}
+        <div class="ach-more">
+            <button type="button" class="btn" id="achMore" aria-expanded="false" aria-controls="achGrid"
+                    data-more="Show all achievements ({{ ach.items|length|add:'-8' }} more)" data-less="Show fewer">
+                <i class="fas fa-chevron-down"></i> <span>Show all achievements ({{ ach.items|length|add:"-8" }} more)</span>
+            </button>
+        </div>
+        {% endif %}
+    </div>
+    {% endwith %}
+
     <div class="grid-2">
         <!-- Account info -->
         <div class="card">
@@ -124,6 +163,10 @@
                 <dt>Last login</dt><dd>{% if me.last_login %}{{ me.last_login|date:"M d, Y H:i" }}{% else %}—{% endif %}</dd>
                 <dt>Username change</dt><dd>{% if me.can_change_username %}1 change available{% else %}Used{% if me.username_changed_at %} on {{ me.username_changed_at|date:"M d, Y" }}{% endif %}{% endif %}</dd>
             </dl>
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-glass);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <span class="muted" style="font-size:.82rem;">New here, or need a refresher?</span>
+                <a href="{% url 'Manager:dashboard' %}?tour=start" class="btn"><i class="fas fa-route"></i> Replay the tour</a>
+            </div>
         </div>
 
         <!-- Recently completed -->
@@ -147,7 +190,7 @@
     <div class="settings-grid">
 
         <!-- Notifications -->
-        <div class="card settings-card {% if open_section == 'notifications' %}highlight{% endif %}" id="notifications">
+        <div class="card settings-card {% if open_section == 'notifications' %}highlight{% endif %}" id="notifications" data-tour="notifications">
             <h3><i class="fas fa-bell"></i> Reminder notifications</h3>
             <p class="lead">Get task reminders as notifications on your phone or computer, even when TaskMaster isn't open. Turn them on once on each device you use.</p>
             <div data-push-widget data-reload-on-change><div class="muted" style="font-size:.85rem;">Checking this device…</div></div>
@@ -257,6 +300,20 @@
     {% endwith %}
 
     <script>
+        // "Show all achievements" / "Show fewer"
+        (function () {
+            const btn = document.getElementById('achMore');
+            const grid = document.getElementById('achGrid');
+            if (!btn || !grid) return;
+            btn.addEventListener('click', function () {
+                const open = grid.classList.toggle('expanded');
+                btn.setAttribute('aria-expanded', open);
+                btn.querySelector('span').textContent = open ? btn.dataset.less : btn.dataset.more;
+                btn.querySelector('i').className = open ? 'fas fa-chevron-up' : 'fas fa-chevron-down';
+                if (!open) document.getElementById('achievements').scrollIntoView({ block: 'start', behavior: 'smooth' });
+            });
+        })();
+
         // Bring the section you just used (or were sent to) into view.
         (function () {
             const section = "{{ open_section|escapejs }}";

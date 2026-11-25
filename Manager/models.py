@@ -440,6 +440,9 @@ class CustomUser(AbstractUser):
     current_streak = models.PositiveIntegerField(default=0)
     longest_streak = models.PositiveIntegerField(default=0)
     last_streak_date = models.DateField(null=True, blank=True)  # last day a task was completed
+    # Guided tour for new users: None = not finished or skipped yet (starts automatically).
+    tutorial_completed_at = models.DateTimeField(null=True, blank=True)
+    tutorial_skipped = models.BooleanField(default=False)
 
     ROLE_MEMBER, ROLE_STAFF, ROLE_SUPERUSER = "member", "staff", "superuser"
     ROLE_CHOICES = [
@@ -704,3 +707,24 @@ class PushSubscription(models.Model):
     def is_phone(self):
         ua = self.user_agent or ""
         return any(word in ua for word in ("Android", "iPhone", "iPad", "Mobile"))
+
+
+class UserAchievement(models.Model):
+    """An achievement a user has unlocked (definitions live in Manager/achievements.py)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="achievements")
+    code = models.CharField(max_length=50)
+    unlocked_at = models.DateTimeField(auto_now_add=True)
+    seen = models.BooleanField(default=False)  # False until the unlock animation was shown
+
+    class Meta:
+        ordering = ["-unlocked_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "code"], name="unique_user_achievement")]
+
+    def __str__(self):
+        return f"{self.user} · {self.code}"
+
+    @property
+    def definition(self):
+        from .achievements import BY_CODE
+        return BY_CODE.get(self.code)

@@ -1,0 +1,75 @@
+{% load achievement_tags %}{% with unseen=unseen_achievements %}{% if unseen %}
+<div class="ach-unlock-layer" id="achUnlock" hidden role="dialog" aria-live="polite" aria-label="Achievement unlocked"
+     data-seen-url="{% url 'Manager:achievements_seen' %}">
+    {% for ua in unseen %}{% if forloop.counter <= 3 %}{% with a=ua.definition %}
+    <div class="ach-unlock-card ach-{{ a.tier }}" data-ach-card hidden>
+        <div class="ach-unlock-stage">
+            {% achievement_badge a size="lg" %}
+            {% for i in "12345678" %}<span class="ach-spark" style="--a: {% widthratio forloop.counter0 1 45 %}deg"></span>{% endfor %}
+        </div>
+        <div class="kicker">Achievement unlocked</div>
+        <div class="title">{{ a.name }}</div>
+        <span class="ach-tier">{{ a.tier_name }}</span>
+        <div class="desc">{{ a.description }}</div>
+        <div class="hint">Click to continue</div>
+    </div>
+    {% endwith %}{% endif %}{% endfor %}
+    {% if unseen|length > 3 %}
+    <div class="ach-unlock-card ach-gold" data-ach-card hidden>
+        <div class="kicker">And there's more</div>
+        <div class="title">+{{ unseen|length|add:"-3" }} more achievement{{ unseen|length|add:"-3"|pluralize }}</div>
+        <div class="desc">See them all on your profile.</div>
+        <a href="{% url 'Manager:profile' %}?section=achievements" class="btn btn-primary" style="margin-top:14px;display:inline-flex;">View achievements</a>
+    </div>
+    {% endif %}
+</div>
+<script>
+(function () {
+    const layer = document.getElementById('achUnlock');
+    if (!layer) return;
+    const cards = Array.from(layer.querySelectorAll('[data-ach-card]'));
+    let index = -1, timer = null;
+
+    function csrf() {
+        const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+    function markSeen() {
+        fetch(layer.dataset.seenUrl, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf() } })
+            .catch(function () {});
+    }
+    function close() {
+        layer.classList.remove('show');
+        setTimeout(function () {
+            layer.hidden = true;
+            // Let the next waiting layer (if any) have its turn.
+            if (window.TMOverlay) window.TMOverlay.release('achievements');
+        }, 350);
+        markSeen();
+    }
+    function next() {
+        clearTimeout(timer);
+        if (index >= 0) cards[index].hidden = true;
+        index += 1;
+        if (index >= cards.length) { close(); return; }
+        const card = cards[index];
+        card.hidden = false;
+        layer.classList.remove('show');
+        void card.offsetWidth;            // restart the entrance animation
+        layer.classList.add('show');
+        timer = setTimeout(next, 4800);
+    }
+    layer.addEventListener('click', function (e) {
+        if (e.target.closest('a')) { markSeen(); return; }  // following the profile link
+        next();
+    });
+    document.addEventListener('keydown', function (e) { if (!layer.hidden && e.key === 'Escape') close(); });
+
+    // Wait for our turn: the tour or an open form go first, so they never overlap.
+    // (The achievements stay "unseen" until shown, so nothing is lost if the user leaves first.)
+    function begin() { layer.hidden = false; next(); }
+    if (window.TMOverlay) window.TMOverlay.request('achievements', window.TMOverlay.PRIORITY.achievements, begin);
+    else setTimeout(begin, 450);
+})();
+</script>
+{% endif %}{% endwith %}

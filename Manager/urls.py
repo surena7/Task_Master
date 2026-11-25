@@ -2,7 +2,7 @@ from django.urls import path
 from Manager.views import *
 from django.contrib.auth.views import LogoutView
 from django.views.generic import RedirectView
-from Manager.profile_views import PlayerProfileView, ProfileView
+from Manager.profile_views import PlayerProfileView, ProfileView, achievements_seen, tutorial_done
 from Manager.admin_views import AdminLeaderBoardView, AdminUserDetailView
 from Manager import control_panel, push_views
 
@@ -28,6 +28,8 @@ urlpatterns = [
     path("add_tag/" , AddTagView.as_view() , name = "add_tag"),
     path("leader-board/" , LeaderBoardView.as_view() , name="leader-board"),
     path("players/<int:pk>/" , PlayerProfileView.as_view() , name="player_profile"),
+    path("achievements/seen/" , achievements_seen , name="achievements_seen"),
+    path("tutorial/done/" , tutorial_done , name="tutorial_done"),
     path("notifications/subscribe/" , push_views.subscribe , name="push_subscribe"),
     path("notifications/unsubscribe/" , push_views.unsubscribe , name="push_unsubscribe"),
     path("notifications/test/" , push_views.send_test , name="push_test"),

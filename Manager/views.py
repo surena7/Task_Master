@@ -18,6 +18,7 @@ from django.contrib.auth import login
 from django.http import HttpResponseRedirect
 from django.db.models import Sum, F
 from django.views.decorators.http import require_POST
+from Manager.achievements import check_achievements
 
 
 def sync_series_from_task(task):
@@ -218,6 +219,8 @@ class TaskListView(LoginRequiredMixin, ListView):
             messages.info(request , f"Here is your daily login reward: {login_reward} points!")
         # Bring back any recurring tasks whose scheduled day has arrived.
         new_tasks = RecurringTasks.spawn_due(user=request.user)
+        # Unlock achievements reached since the last visit (goals, tags, rank, ...).
+        check_achievements(request.user)
         if new_tasks:
             titles = ", ".join(f"'{t.title}'" for t in new_tasks)
             messages.info(request, f"🔁 Recurring task(s) are back on schedule: {titles}")
@@ -340,6 +343,7 @@ def complete_task(request, pk):
                 # The next occurrence is NOT created now; it appears on its scheduled day.
                 messages.info(request, f"🔁 '{task.title}' is a recurring task. " + next_occurrence_text(task.recurring_series)
                               + " You can delete this finished copy; the schedule is kept.")
+            check_achievements(request.user)
 
         else:
             messages.warning(request , "You have already completed this task!")
@@ -571,6 +575,7 @@ class LeaderBoardView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
+        check_achievements(user)
 
         if hasattr(user, "reset_daily_counters"):
             user.reset_daily_counters()
@@ -645,10 +650,12 @@ class RegisterView(CreateView) :
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self , form) :
-        user = form.save()
+        # Save once and log in. (Calling super().form_valid() would save the form a second
+        # time, re-hashing the password and logging the new user straight back out.)
+        self.object = user = form.save()
         login(self.request , user)
         messages.success(self.request , f"Welcome to TaskMaster, {user.username}! Your account has been created successfully!")
-        return super().form_valid(form)
+        return HttpResponseRedirect(self.get_success_url())
     
     def form_invalid(self , form) :
         messages.error(self.request , "Please fix the issues below!")

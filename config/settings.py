@@ -65,6 +65,8 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'Manager.context_processors.push',
+                'Manager.context_processors.achievements',
+                'Manager.context_processors.tutorial',
             ],
         },
     },

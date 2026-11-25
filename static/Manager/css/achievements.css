@@ -1,0 +1,133 @@
+/* ==================================================================
+   Achievement badges, profile grid and the unlock animation
+   ================================================================== */
+
+/* ——— Badge ——— */
+.ach-badge { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ach-sm { width: 34px; height: 34px; }
+.ach-md { width: 64px; height: 64px; }
+.ach-lg { width: 112px; height: 112px; }
+.ach-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ach-inner { fill: rgba(11, 14, 26, .55); }
+.ach-icon { position: relative; z-index: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.ach-sm .ach-icon { font-size: 13px; }
+.ach-md .ach-icon { font-size: 24px; }
+.ach-lg .ach-icon { font-size: 42px; }
+
+/* Tier metals */
+.ach-bronze   { --m1: #f5c48a; --m2: #c27a3a; --m3: #7a4419; --glow: rgba(205, 127, 50, .55); }
+.ach-silver   { --m1: #ffffff; --m2: #c3cad6; --m3: #7c8796; --glow: rgba(203, 213, 225, .55); }
+.ach-gold     { --m1: #fff3b0; --m2: #fbbf24; --m3: #b45309; --glow: rgba(251, 191, 36, .65); }
+.ach-platinum { --m1: #e0fbff; --m2: #67e8f9; --m3: #0e7490; --glow: rgba(103, 232, 249, .65); }
+.ach-diamond  { --m1: #f5e8ff; --m2: #c084fc; --m3: #6d28d9; --glow: rgba(192, 132, 252, .75); }
+.ach-stop-1 { stop-color: var(--m1); }
+.ach-stop-2 { stop-color: var(--m2); }
+.ach-stop-3 { stop-color: var(--m3); }
+.ach-badge:not(.ach-locked) .ach-frame { filter: drop-shadow(0 3px 10px var(--glow)); }
+.ach-badge.ach-diamond:not(.ach-locked) .ach-frame,
+.ach-badge.ach-platinum:not(.ach-locked) .ach-frame { animation: ach-shimmer 3.2s ease-in-out infinite; }
+@keyframes ach-shimmer {
+    0%, 100% { filter: drop-shadow(0 3px 10px var(--glow)); }
+    50%      { filter: drop-shadow(0 3px 18px var(--glow)) brightness(1.08); }
+}
+
+/* Locked: muted, with a small lock */
+.ach-locked .ach-frame { filter: grayscale(1) brightness(.45); }
+.ach-locked .ach-icon { color: rgba(255, 255, 255, .35); text-shadow: none; }
+.ach-lock {
+    position: absolute; right: -2px; bottom: -2px; z-index: 2;
+    font-size: 10px; color: #a8b3d9; background: #11162b; border: 1px solid rgba(255, 255, 255, .12);
+    width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+}
+.ach-sm .ach-lock { width: 14px; height: 14px; font-size: 8px; }
+
+/* Tier pill */
+.ach-tier { display: inline-block; font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 999px; color: var(--m2); background: color-mix(in srgb, var(--m2) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--m2) 40%, transparent); }
+
+/* ——— Profile grid ——— */
+.ach-summary { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 16px; }
+.ach-summary .count { font-size: 1.8rem; font-weight: 800; }
+.ach-summary .count span { font-size: .95rem; font-weight: 500; color: var(--text-secondary, #a8b3d9); }
+.ach-summary .bar { flex: 1 1 200px; height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.ach-summary .bar span { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #7c6df0, #a78bfa, #6ee7b7); }
+.ach-tiers { display: flex; gap: 8px; flex-wrap: wrap; }
+.ach-tiers .ach-tier { font-size: .66rem; }
+
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ach-card {
+    display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 14px;
+    background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .08);
+    transition: transform .25s, border-color .25s, background .25s;
+}
+.ach-card:not(.locked):hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--m2) 50%, transparent); }
+.ach-card.locked { opacity: .82; }
+.ach-card .info { min-width: 0; flex: 1; }
+.ach-card .name { font-weight: 700; font-size: .92rem; }
+.ach-card .desc { font-size: .78rem; color: var(--text-secondary, #a8b3d9); margin: 3px 0 6px; line-height: 1.4; }
+.ach-card .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .72rem; color: var(--text-muted, #6b7aa3); }
+.ach-card .prog { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .07); margin-top: 6px; overflow: hidden; }
+.ach-card .prog span { display: block; height: 100%; background: var(--m2); border-radius: 4px; }
+.ach-hidden { display: none; }
+.ach-grid.expanded .ach-hidden { display: flex; animation: ach-reveal .35s ease both; }
+@keyframes ach-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ach-more { margin-top: 14px; display: flex; justify-content: center; }
+
+/* ——— Unlock animation ——— */
+.ach-unlock-layer {
+    position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 8, 18, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    opacity: 0; transition: opacity .35s ease; padding: 16px;
+}
+.ach-unlock-layer.show { opacity: 1; }
+.ach-unlock-layer[hidden] { display: none; }
+.ach-unlock-card {
+    position: relative; width: min(340px, 100%); padding: 34px 26px 24px; text-align: center; border-radius: 22px;
+    background: #11162b; border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+    transform: translateY(14px) scale(.96); opacity: 0;
+    transition: transform .45s cubic-bezier(.2, .9, .3, 1.2), opacity .35s ease;
+    cursor: pointer; overflow: hidden;
+}
+.ach-unlock-layer.show .ach-unlock-card { transform: none; opacity: 1; }
+.ach-unlock-card .kicker { font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--m2); }
+.ach-unlock-card .title { font-size: 1.35rem; font-weight: 800; margin: 8px 0 4px; color: #f0f3ff; }
+.ach-unlock-card .desc { font-size: .86rem; color: #a8b3d9; line-height: 1.5; margin-top: 8px; }
+.ach-unlock-card .hint { font-size: .7rem; color: #6b7aa3; margin-top: 16px; }
+.ach-unlock-stage { position: relative; width: 140px; height: 140px; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; }
+
+/* A soft light ring sweeping around the badge */
+.ach-unlock-stage::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0deg, var(--m2) 60deg, transparent 140deg);
+    opacity: 0; animation: ach-ring 1.6s .25s ease-out forwards;
+    -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%, #000 60%, transparent 62%);
+            mask: radial-gradient(circle, transparent 54%, #000 56%, #000 60%, transparent 62%);
+}
+.ach-unlock-stage::after {
+    content: ""; position: absolute; inset: 18px; border-radius: 50%;
+    background: radial-gradient(circle, var(--glow), transparent 70%);
+    opacity: 0; animation: ach-glow 1.2s .2s ease-out forwards;
+}
+@keyframes ach-ring { 0% { opacity: 0; transform: rotate(-90deg); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(270deg); } }
+@keyframes ach-glow { 0% { opacity: 0; transform: scale(.6); } 50% { opacity: .9; } 100% { opacity: .45; transform: scale(1); } }
+
+.ach-unlock-stage .ach-badge { z-index: 1; animation: ach-pop .7s .15s cubic-bezier(.2, .9, .3, 1.35) both; }
+@keyframes ach-pop {
+    0%   { transform: scale(.2) rotate(-25deg); opacity: 0; }
+    60%  { transform: scale(1.08) rotate(4deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0); }
+}
+
+/* Sparkles */
+.ach-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--m1); left: 50%; top: 50%;
+    opacity: 0; animation: ach-spark .9s .35s ease-out forwards; }
+@keyframes ach-spark {
+    0%   { opacity: 1; transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-74px) scale(.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ach-badge, .ach-frame, .ach-unlock-stage::before, .ach-unlock-stage::after, .ach-spark,
+    .ach-unlock-card, .ach-unlock-layer, .ach-grid.expanded .ach-hidden { animation: none !important; transition: none !important; }
+}
