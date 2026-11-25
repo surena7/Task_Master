@@ -130,7 +130,7 @@ AUTH_PASSWORD_VALIDATORS = [{"NAME":"Manager.validators.CustomPasswordValidator"
 
 LOGIN_URL = "Manager:login"
 
-LOGIN_REDIRECT_URL = "Manager:dashbord"
+LOGIN_REDIRECT_URL = "Manager:dashboard"
 
 LOGOUT_REDIRECT_URL = "Manager:login"
 

@@ -10,11 +10,35 @@ from django.http import HttpResponse, JsonResponse
 from Manager.models import Task, Tag
 from Manager.forms import *
 from datetime import datetime, timedelta
-from django.contrib.auth import login , authenticate
+from django.contrib.auth import login, authenticate
 from django.contrib.auth.views import LoginView
 from django.views.generic import CreateView
-from .forms import CustomRegisterForm , CustomLoginForm
+from .forms import CustomRegisterForm, CustomLoginForm
 from django.contrib.auth import login
+from django.http import HttpResponseRedirect
+from django.db.models import Sum, F
+from django.views.decorators.http import require_POST
+
+
+def sync_series_from_task(task):
+    """When the newest task of a recurring series is edited, future occurrences use the new details."""
+    series = task.recurring_series
+    if series is None or series.latest_instance() != task:
+        return
+    series.copy_details_from(task)
+    series.save()
+    series.copy_tags_from(task)
+
+
+def next_occurrence_text(series):
+    if series is None:
+        return ""
+    if not series.is_active:
+        return "Its repeat schedule is paused."
+    if series.next_occurrence is None:
+        return "Its repeat schedule has ended."
+    when = timezone.localtime(series.next_occurrence).strftime("%b %d, %Y")
+    return f"It will come back on {when}."
 
 
 
@@ -24,15 +48,16 @@ from django.contrib.auth import login
 
 class TaskListView(LoginRequiredMixin, ListView):
     model = Task
-    template_name = "Manager/dashbord.html"
+    template_name = "Manager/dashboard.html"
     context_object_name = "tasks"
+    login_url = 'Manager:login'
+
     def get_queryset(self):
-        queryset = Task.objects.filter(user=self.request.user)
-       
-        # فیلتر تاریخ
-        date_filter = self.request.GET.get("date_filter")
+        queryset = Task.objects.filter(user=self.request.user).select_related('recurring_series').prefetch_related('tags')
         now = timezone.now()
-       
+
+        
+        date_filter = self.request.GET.get("date_filter")
         if date_filter == "today":
             queryset = queryset.filter(due_date__date=now.date())
         elif date_filter == "tomorrow":
@@ -45,52 +70,55 @@ class TaskListView(LoginRequiredMixin, ListView):
         elif date_filter == "overdue":
             queryset = queryset.filter(due_date__lt=now, finished=False)
 
-        # فیلتر اولویت
+       
         priority_filter = self.request.GET.get("priority_filter")
         if priority_filter:
             queryset = queryset.filter(priority=priority_filter)
-       
-        # فیلتر تگ
+
+    
         tag_filter = self.request.GET.get("tag_filter")
         if tag_filter:
-            queryset = queryset.filter(tags__id=tag_filter)  # اصلاح: tags__id
-       
-        # فیلتر یادآور
+            queryset = queryset.filter(tags__id=tag_filter)
+
+        
         reminder_filter = self.request.GET.get("reminder_filter")
         if reminder_filter == "enabled":
             queryset = queryset.filter(reminder_enabled=True)
         elif reminder_filter == "disabled":
             queryset = queryset.filter(reminder_enabled=False)
-       
-        # فیلتر وضعیت (جدید)
+
+        
         status_filter = self.request.GET.get("status_filter")
         if status_filter == "completed":
             queryset = queryset.filter(finished=True)
         elif status_filter == "pending":
             queryset = queryset.filter(finished=False)
-       
-        # مرتب‌سازی
+
+        
         sort_by = self.request.GET.get("sort", "due_date")
         if sort_by == "priority":
-            queryset = queryset.order_by("priority", "due_date")  # priority صعودی (1 تا 5)
-        elif sort_by == "-priority":
-            queryset = queryset.order_by("-priority", "due_date")
+            queryset = queryset.order_by("priority", "due_date")
         elif sort_by == "created":
             queryset = queryset.order_by("-created_at")
         elif sort_by == "title":
             queryset = queryset.order_by("title")
         else:
             queryset = queryset.order_by("due_date")
-       
+
         return queryset
-   
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["filter_form"] = TaskFilterForm(self.request.GET, user=self.request.user)
-        context["current_filters"] = self.request.GET
-       
-        # آمار برای داشبورد
-        tasks = Task.objects.filter(user=self.request.user)
+        user = self.request.user
+
+        
+        context["form"] = TaskFilterForm(self.request.GET, user=user)
+
+        
+        context["tags"] = Tag.objects.filter(user=user)
+
+        
+        tasks = Task.objects.filter(user=user)
         context["total_tasks"] = tasks.count()
         context["completed_tasks"] = tasks.filter(finished=True).count()
         context["pending_tasks"] = tasks.filter(finished=False).count()
@@ -98,167 +126,496 @@ class TaskListView(LoginRequiredMixin, ListView):
             finished=False,
             due_date__lt=timezone.now()
         ).count()
-       
+
         
+        context["goals"] = Goal.objects.filter(user=user)[:5]
+
+        
+        # Active series first (soonest next occurrence first), then paused/ended ones.
+        context["recurring_tasks"] = RecurringTasks.objects.filter(user=user).order_by(
+            "-is_active", F("next_occurrence").asc(nulls_last=True)
+        )
+
+        
+        show_form = self.request.GET.get("show_form") == "1"
+        edit_pk = self.request.GET.get("edit")
+
+        if hasattr(self, '_task_form'):
+            context["task_form"] = self._task_form
+        else:
+            context["task_form"] = TaskForm()
+
+        if edit_pk:
+            try:
+                task = Task.objects.get(pk=edit_pk, user=user)
+                context["edit_task"] = task
+                context["task_form"] = TaskForm(instance=task)
+                show_form = True
+            except Task.DoesNotExist:
+                pass
+
+        context["show_form"] = show_form
+        context["now"] = timezone.now()
+
+        show_tag_form = self.request.GET.get("show_tag_form") == "1"
+        context["show_tag_form"] = show_tag_form
+        context["tag_form"] = TagsForm()
+
         return context
 
+    def post(self, request, *args, **kwargs):
+        task_id = request.POST.get("task_id")
 
+        if task_id:
+            try:
+                task = Task.objects.get(pk=task_id, user=request.user)
+                form = TaskForm(request.POST, instance=task)
+            except Task.DoesNotExist:
+                messages.error(request, "❌ Task not found!")
+                return redirect("Manager:dashboard")
+        else:
+            title = request.POST.get("title")
+            if title and not request.POST.get("description"):
+                task = Task.objects.create(
+                    title=title,
+                    user=request.user,
+                    priority="3",
+                    due_date=timezone.now() + timedelta(days=3),
+                    reminder_enabled=False,
+                    reminder_type="none"
+                )
+                messages.success(request, f"✅ Task '{title}' was created successfully!")
+                return redirect("Manager:dashboard")
+            form = TaskForm(request.POST)
 
+        if form.is_valid():
+            task = form.save(commit=False)
+            task.user = request.user
+            task.save()
+
+            tag_ids = request.POST.getlist("tags")
+            if tag_ids:
+                tags = Tag.objects.filter(id__in=tag_ids, user=request.user)
+                task.tags.set(tags)
+            else:
+                task.tags.clear()
+
+            sync_series_from_task(task)
+            messages.success(request, "✅ Task saved successfully!")
+            return redirect("Manager:dashboard")
+        else:
+            messages.error(request, "❌ The form has errors, please try again.")
+            self._task_form = form
+            query = request.GET.copy()
+            query['show_form'] = '1'
+            return HttpResponseRedirect(f"{request.path}?{query.urlencode()}")
+    
+    def get(self , request , *args , **kwargs) :
+        login_reward = request.user.daily_login_reward()
+        if login_reward > 0 :
+            messages.info(request , f"Here is your daily login reward: {login_reward} points!")
+        # Bring back any recurring tasks whose scheduled day has arrived.
+        new_tasks = RecurringTasks.spawn_due(user=request.user)
+        if new_tasks:
+            titles = ", ".join(f"'{t.title}'" for t in new_tasks)
+            messages.info(request, f"🔁 Recurring task(s) are back on schedule: {titles}")
+        return super().get(request , *args , **kwargs)
         
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        # اضافه کردن فرم فیلتر به کانتکست
-        context["filter_form"] = TaskFilterForm(self.request.GET, user=self.request.user)
         
-        # آمار برای داشبورد
-        context["total_tasks"] = Task.objects.filter(user=self.request.user).count()
-        context["completed_tasks"] = Task.objects.filter(user=self.request.user, finished=True).count()
-        context["pending_tasks"] = Task.objects.filter(user=self.request.user, finished=False).count()
-        context["overdue_tasks"] = Task.objects.filter(
-            user=self.request.user, 
-            finished=False, 
-            due_date__lt=timezone.now()
-        ).count()
         
-        return context
 
-
-
-
-
-
-
-
-class TaskDetailView(LoginRequiredMixin , DetailView) :
+class TaskDetailView(LoginRequiredMixin, DetailView):
     model = Task
-    form_class = TaskForm
     template_name = "Manager/task-detail.html"
     context_object_name = "task"
-    
-    def get_request(self) :
-        return Task.objects.filter(user = self.request.user)
-    
+
+    def get_queryset(self):
+        return Task.objects.filter(user=self.request.user)
 
 
-
-class TaskCreateView(LoginRequiredMixin , CreateView) :
+class TaskCreateView(LoginRequiredMixin, CreateView):
     model = Task
     form_class = TaskForm
     template_name = "Manager/task_form.html"
-    success_url = reverse_lazy("Manager:home")
-    
-    def form_valid(self , form) :
+    success_url = reverse_lazy("Manager:dashboard")
+
+    def form_valid(self, form):
         form.instance.user = self.request.user
-        messages.success(self.request , "Task Created Successfully!")
+        messages.success(self.request, "Task created successfully!")
         return super().form_valid(form)
-    
-    def form_invalid(self , form) :
-        messages.error(self.request , "Your Informations Are Invalid!")
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Your information is invalid!")
         return super().form_invalid(form)
-    
-    def get_context_data(self , **kwargs) :
+
+    def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["title"] = "Create New Task!"
         return context
-    
-    
-    
 
 
-
-class TaskUpdateView(LoginRequiredMixin , UpdateView) :
+class TaskUpdateView(LoginRequiredMixin, UpdateView):
     model = Task
     form_class = TaskForm
     template_name = "Manager/task_form.html"
-    success_url = reverse_lazy("Manager:dashbord")
-    
-    def get_queryset(self) :
-        return Task.objects.filter(user = self.request.user)
-    
-    def form_valid(self , form) :
-        messages.success(self.request , "Task Updated Successfully!")
-        return super().form_valid(form)
-    
-    def get_context_data(self , **kwargs) :
+    success_url = reverse_lazy("Manager:dashboard")
+
+    def get_queryset(self):
+        return Task.objects.filter(user=self.request.user)
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        sync_series_from_task(self.object)
+        messages.success(self.request, "Task updated successfully!")
+        return response
+
+    def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["title"] = "Edit Task"
         return context
-    
-    
-    
-    
-    
-    
-class TaskDeleteView(LoginRequiredMixin , DeleteView) :
-    model = Task
-    template_name = "Manager/task_confrim_delete.html"
-    success_url = reverse_lazy("Manager:dashbord")
-    
-    def get_queryset(self) :
-        return Task.objects.filter(user = self.request.user)
-    
-    def delete(self , request , *args , **kwargs) :
-        messages.success(self.request , "Task Deleted Successfully!")
-        return super(request , *args , **kwargs)
-    
-    
-    
-    
 
-    
-    
-    
-    
-    
+
+class TaskDeleteView(LoginRequiredMixin, DeleteView):
+    model = Task
+    template_name = "Manager/task_confirm_delete.html"
+    success_url = reverse_lazy("Manager:dashboard")
+
+    def get_queryset(self):
+        return Task.objects.filter(user=self.request.user)
+
+    def form_valid(self, form):
+        # Django 4+ DeleteView calls form_valid() on POST, not delete().
+        series = self.object.recurring_series
+        response = super().form_valid(form)
+        if series is not None:
+            messages.success(self.request, "Task deleted. Its repeat schedule is kept. " + next_occurrence_text(series))
+        else:
+            messages.success(self.request, "Task deleted successfully!")
+        return response
+
+
 @login_required
-def complete_task(request , pk) :
-    task = get_object_or_404(Task , pk=pk , user=request.user)
-    if request.method == "POST" :
-        if not task.finished :
+def complete_task(request, pk):
+    task = get_object_or_404(Task, pk=pk, user=request.user)
+
+    if request.method == "POST":
+        if not task.finished:
             task.finished = True
             task.completed_at = timezone.now()
             task.save()
-            messages.success(request , f" Task '{task.title}' completed ")
-        else :
-            messages.error(request , "Your Task Is Already Completed!")
-            next_url = request.POST.get(reverse_lazy("Manager:dashbord"))
-            return redirect(next_url)
-    return redirect("Manager:dashbord")
+            earned , bonus , today_count = request.user.task_score()
+            if earned > 0 and bonus > 0 :
+                messages.success(request , f'''You have earned:
+                                    5 points for this task,
+                                    and a 10-point bonus for completing 3 tasks.
+                                    Today's completed tasks : {today_count}
+                                    ''')                        
+            elif earned > 0 :
+                messages.success(request , f"You earned 5 points for completing this task. You have completed {today_count} tasks today!")
+            else :
+                messages.info(request , f"You completed the task! Your daily limit is 50 points (10 tasks). After that you won't earn points for completing tasks, but you can still complete them. You have done {today_count} tasks today.")    
+        
+            
+            if task.recurring_series_id:
+                # The next occurrence is NOT created now; it appears on its scheduled day.
+                messages.info(request, f"🔁 '{task.title}' is a recurring task. " + next_occurrence_text(task.recurring_series)
+                              + " You can delete this finished copy; the schedule is kept.")
 
+        else:
+            messages.warning(request , "You have already completed this task!")
 
-
+    return redirect("Manager:dashboard")
 
 
 @login_required
-def restore_task(request , pk) :
-    task = get_object_or_404(Task , pk=pk ,user=request.user)
-    if request.method == "POST" :
-        if task.finished :
+def restore_task(request, pk):
+    task = get_object_or_404(Task, pk=pk, user=request.user)
+    if request.method == "POST":
+        if task.finished:
             task.finished = False
             task.save()
+            messages.success(request, f"Task '{task.title}' restored!")
+        else:
+            messages.error(request, "Task is not completed!")
+        return redirect("Manager:dashboard")
+    return redirect("Manager:dashboard")
             
             
             
+            
+            
+class AddTagView(LoginRequiredMixin , CreateView) :
+    model = Tag
+    form_class = TagsForm
+    template_name = "Manager/dashboard.html"
+    success_url = reverse_lazy("Manager:dashboard")
+    
+    def form_valid(self , form) :
+        form.instance.user = self.request.user
+        name = form.cleaned_data.get("name")
+        response = super().form_valid(form)
+        messages.success(self.request , f"'{name}' has been created successfully!")    
+        return HttpResponseRedirect(f"{reverse_lazy('Manager:dashboard')}")
+    
+    def form_invalid(self , form) :
+        messages.error(self.request , "Tag creation process failed!")
+        for field , errors in form.errors.items() :
+            for error in errors :
+                messages.error(self.request , f"{field} : {error}")
+        return HttpResponseRedirect(f"{reverse_lazy('Manager:dashboard')}?show_tag_form=1")
             
 
+
+
+class TagDeleteView(LoginRequiredMixin , DeleteView) :
+    modle = Tag
+    success_url = reverse_lazy("Manager:dashboard")
+    
+    def get_queryset(self) :
+        return Tag.objects.filter(user=self.request.user)
+    
+    def delete(self , request , *args , **kwargs) : 
+        tag = self.get_object()
+        name = tag.name
+        messages.success(request , f"Tag '{name}' was deleted successfully!")
+        
+        
+
+class GoalListView(LoginRequiredMixin, ListView):
+    model = Goal
+    template_name = 'Manager/goallist.html'
+    context_object_name = 'goals'
+
+    def get_queryset(self):
+        return Goal.objects.filter(user=self.request.user)
+
+
+class GoalCreateView(LoginRequiredMixin, CreateView):
+    model = Goal
+    form_class = GoalForm
+    template_name = 'Manager/goal_form.html'
+    success_url = reverse_lazy('Manager:goallist')
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user  # Pass the user to the form
+        return kwargs
+
+    def form_valid(self, form):
+        form.instance.user = self.request.user
+        messages.success(self.request, 'Goal created successfully.')
+        return super().form_valid(form)
+
+
+class GoalUpdateView(LoginRequiredMixin, UpdateView):
+    model = Goal
+    form_class = GoalForm
+    template_name = 'Manager/goal_form.html'
+    success_url = reverse_lazy('Manager:goallist')
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
+
+    def get_queryset(self):
+        return Goal.objects.filter(user=self.request.user)
+
+    def form_valid(self, form):
+        messages.success(self.request, 'Goal updated successfully.')
+        return super().form_valid(form)
+
+
+class GoalDeleteView(LoginRequiredMixin, DeleteView):
+    model = Goal
+    template_name = 'Manager/goal_delete.html'
+    success_url = reverse_lazy('Manager:goallist')
+
+    def get_queryset(self):
+        return Goal.objects.filter(user=self.request.user)
+
+    def delete(self, request, *args, **kwargs):
+        messages.success(request, 'Goal deleted successfully.')
+        return super().delete(request, *args, **kwargs)
+    
+    
+
+
+
+
+def _schedule_series(rec):
+    """Fill in default days and work out the next occurrence after the last one."""
+    anchor = rec.last_occurrence or rec.next_occurrence
+    if anchor is not None:
+        local = timezone.localtime(anchor)
+        if rec.repeat_cycle == "weekly" and not rec.week_days:
+            rec.week_days = local.isoweekday()
+        if rec.repeat_cycle == "monthly" and not rec.month_days:
+            rec.month_days = local.day
+    if rec.last_occurrence is not None:
+        rec.next_occurrence = rec.get_next_occurrence(rec.last_occurrence)
+
+
+class RecurringFormMixin(LoginRequiredMixin):
+    model = RecurringTasks
+    form_class = RecurringTaskForm
+    template_name = "Manager/recurring_task.html"
+    success_url = reverse_lazy("Manager:dashboard")
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Please fix the issues below.")
+        return super().form_invalid(form)
+
+    def saved_message(self, rec):
+        if not rec.is_active:
+            return f"Repeat schedule for '{rec.title}' saved (paused)."
+        if rec.next_occurrence is None:
+            return f"Repeat schedule for '{rec.title}' saved, but it has no more occurrences before its end date."
+        when = timezone.localtime(rec.next_occurrence).strftime("%b %d, %Y")
+        return f"Repeat schedule for '{rec.title}' saved. The next one will appear on {when}."
+
+
+class RecurringTaskCreateView(RecurringFormMixin, CreateView):
+    """Make an existing task recurring. The task itself is the first occurrence."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        self.task = get_object_or_404(Task, pk=kwargs["task_pk"], user=request.user)
+        if self.task.recurring_series_id:
+            # Already recurring: edit the existing schedule instead of making a second one.
+            return redirect("Manager:recurring_edit", pk=self.task.recurring_series_id)
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["task"] = self.task
+        context["series_title"] = self.task.title
+        return context
+
+    def form_valid(self, form):
+        task = self.task
+        rec = form.save(commit=False)
+        rec.user = self.request.user
+        rec.copy_details_from(task)
+        rec.last_occurrence = task.due_date
+        _schedule_series(rec)
+        rec.save()
+        rec.copy_tags_from(task)
+        task.recurring_series = rec
+        task.save(update_fields=["recurring_series"])
+        self.object = rec
+        messages.success(self.request, self.saved_message(rec))
+        return HttpResponseRedirect(self.get_success_url())
+
+
+class RecurringTaskUpdateView(RecurringFormMixin, UpdateView):
+    """Change, pause or resume a repeat schedule."""
+
+    def get_queryset(self):
+        return RecurringTasks.objects.filter(user=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["series"] = self.object
+        context["series_title"] = self.object.title
+        return context
+
+    def form_valid(self, form):
+        rec = form.save(commit=False)
+        _schedule_series(rec)
+        rec.save()
+        messages.success(self.request, self.saved_message(rec))
+        return HttpResponseRedirect(self.get_success_url())
+
+
+@login_required
+@require_POST
+def recurring_delete(request, pk):
+    """Stop a repeat schedule for good. Existing tasks stay as normal tasks."""
+    rec = get_object_or_404(RecurringTasks, pk=pk, user=request.user)
+    title = rec.title
+    rec.delete()
+    messages.success(request, f"Repeat schedule for '{title}' was deleted. It won't come back again.")
+    return redirect("Manager:dashboard")
+
+
+class LeaderBoardView(LoginRequiredMixin, TemplateView):
+    template_name = "Manager/LeaderBoard.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+
+        if hasattr(user, "reset_daily_counters"):
+            user.reset_daily_counters()
+
+        active_users = CustomUser.objects.filter(is_active=True)
+        top_ten_users = list(
+            active_users.order_by("-scores", "date_joined")[:10]
+        )
+
+        context["top_users"] = top_ten_users
+        context["top_ten_users"] = top_ten_users
+        context["top_1"] = top_ten_users[0] if len(top_ten_users) > 0 else None
+        context["top_2"] = top_ten_users[1] if len(top_ten_users) > 1 else None
+        context["top_3"] = top_ten_users[2] if len(top_ten_users) > 2 else None
+
+        higher_scores_count = active_users.filter(scores__gt=user.scores).count()
+        context["user_rank"] = higher_scores_count + 1
+
+        total_users = active_users.count()
+        context["total_users"] = total_users
+        context["is_top_ten"] = any(u.id == user.id for u in top_ten_users)
+
+        total_completed_tasks = (
+            active_users.aggregate(s=Sum("total_completed_tasks"))["s"] or 0
+        )
+        context["total_completed_tasks"] = total_completed_tasks
+
+        if total_users > 0:
+            context["avg_tasks_per_user"] = round(total_completed_tasks / total_users, 1)
+        else:
+            context["avg_tasks_per_user"] = 0
+
+        context["top_performer"] = top_ten_users[0] if top_ten_users else None
+        return context
+
+        
+                    
+                    
+                    
+                    
+                    
+    
+    
+
+    
+    
+    
+    
 #Register And Login
-
 
 
 
 class RegisterView(CreateView) :
     form_class = CustomRegisterForm
     template_name = "registrations/signup.html"
-    success_url = reverse_lazy("Manager:dashbord")
+    success_url = reverse_lazy("Manager:dashboard")
     
     def form_valid(self , form) :
         user = form.save()
         login(self.request , user)
-        messages.success(self.request , f"Wellcome {user.username} To TaskMaster! Your account has been created successfully!")
+        messages.success(self.request , f"Welcome to TaskMaster, {user.username}! Your account has been created successfully!")
         return super().form_valid(form)
     
     def form_invalid(self , form) :
-        messages.error(self.request , "Pless Solve The Issue Below!")
+        messages.error(self.request , "Please fix the issues below!")
         return super().form_invalid(form)
     
     def get_context_data(self , **kwargs) :
@@ -275,15 +632,15 @@ class CustomLoginView(LoginView) :
     redirect_authenticated_user = True
     
     def get_success_url(self) :
-        return reverse_lazy("Manager:dashbord")
+        return reverse_lazy("Manager:dashboard")
     
     def form_valid(self , form) :
         username = form.cleaned_data.get("username")
-        messages.success(self.request , f"Wellcome Back {username} To TaskMaster!")
+        messages.success(self.request , f"Welcome back to TaskMaster, {username}!")
         return super().form_valid(form)
     
     def form_invalid(self , form) :
-        messages.error(self.request , "Invalid UserName Or Password!")
+        messages.error(self.request , "Invalid email or password!")
         return super().form_invalid(form)
     
     
@@ -293,7 +650,7 @@ class ChangeUsernameView(LoginRequiredMixin , UpdateView) :
     model = CustomUser
     fields = ["username"]
     template_name = "Manager/change_username.html"
-    success_url = reverse_lazy("Manager:dashbord")
+    success_url = reverse_lazy("Manager:dashboard")
     
     def get_object(self) :
         return self.request.user
@@ -302,7 +659,7 @@ class ChangeUsernameView(LoginRequiredMixin , UpdateView) :
         try :
             new_username = form.cleaned_data["username"]
             self.request.user.change_username(new_username)
-            messages.success(self.request , f"Your Username Changed To {new_username} Successfully!")
+            messages.success(self.request , f"Your username was changed to {new_username} successfully!")
             return super().form_valid(form)
         except ValueError as E :
             messages.error(self.request , str(E))
@@ -312,3 +669,8 @@ class ChangeUsernameView(LoginRequiredMixin , UpdateView) :
         context = super().get_context_data(**kwargs)
         context["can_change"] = self.request.user.can_change_username
         return context
+    
+    
+    
+    
+    

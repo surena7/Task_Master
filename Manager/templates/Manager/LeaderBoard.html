@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Task Master · Leaderboard</title>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
+
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+
+ 
+
+    <style>
+/* ==================================================================
+   TASK MASTER · LEADERBOARD — "NEON ARENA" THEME
+   Full drop-in replacement for leader_board.css
+   Works with the existing LeaderBoard.html (no HTML changes needed)
+   ================================================================== */
+
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --bg-primary: #0b0e1a;
+    --bg-secondary: #11162b;
+    --bg-glass: rgba(255, 255, 255, 0.04);
+    --border-glass: rgba(255, 255, 255, 0.08);
+    --border-active: rgba(124, 109, 240, 0.3);
+    --text-primary: #f0f3ff;
+    --text-secondary: #a8b3d9;
+    --text-muted: #6b7aa3;
+    --accent-1: #7c6df0;
+    --accent-2: #a78bfa;
+    --accent-3: #6ee7b7;
+    --accent-gradient: linear-gradient(135deg, #7c6df0, #a78bfa, #6ee7b7);
+    --gold: #fbbf24;
+    --silver: #d1d5db;
+    --bronze: #d97706;
+    --shadow-glow: 0 8px 40px rgba(124, 109, 240, 0.25);
+    --radius-lg: 24px;
+    --radius-md: 16px;
+    --radius-sm: 10px;
+    --transition: 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ============================================================
+   BODY + AURORA BACKDROP
+   ============================================================ */
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 40px 24px;
+    display: flex;
+    justify-content: center;
+    position: relative;
+    overflow-x: hidden;
+}
+
+/* Deep aurora mesh */
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+        radial-gradient(ellipse 60% 50% at 15% 5%, rgba(124, 109, 240, 0.16), transparent 65%),
+        radial-gradient(ellipse 55% 45% at 85% 95%, rgba(110, 231, 183, 0.09), transparent 65%),
+        radial-gradient(ellipse 40% 30% at 50% 45%, rgba(167, 139, 250, 0.06), transparent 65%);
+    animation: auroraShift 26s ease-in-out infinite alternate;
+    pointer-events: none;
+    z-index: 0;
+}
+
+@keyframes auroraShift {
+    0%   { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(-3%, 2%) scale(1.08); }
+}
+
+/* Grain texture overlay */
+body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.55;
+    mix-blend-mode: overlay;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Ambient orbs */
+.glow-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(140px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.22;
+}
+.glow-orb--1 { width: 520px; height: 520px; background: #7c6df0; top: -220px; right: -180px; }
+.glow-orb--2 { width: 420px; height: 420px; background: #6ee7b7; bottom: -120px; left: -120px; }
+
+/* ============================================================
+   CONTAINER
+   ============================================================ */
+.leaderboard-container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+.leaderboard-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 22px 26px;
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+/* Animated chroma border */
+.leaderboard-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(
+        120deg,
+        transparent 0%,
+        rgba(124, 109, 240, 0.4) 25%,
+        rgba(110, 231, 183, 0.4) 55%,
+        rgba(167, 139, 250, 0.4) 80%,
+        transparent 100%
+    );
+    background-size: 300% 100%;
+    animation: headerBorder 7s linear infinite;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+    pointer-events: none;
+}
+
+@keyframes headerBorder {
+    0%   { background-position: 0% 0; }
+    100% { background-position: 300% 0; }
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.85rem;
+    border-radius: 40px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    transition: var(--transition);
+    white-space: nowrap;
+}
+.back-link:hover {
+    color: var(--text-primary);
+    border-color: var(--accent-1);
+    transform: translateX(-3px);
+    box-shadow: 0 4px 20px rgba(124, 109, 240, 0.2);
+}
+.back-link i { transition: transform 0.35s ease; }
+.back-link:hover i { transform: translateX(-2px); }
+
+.title-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.title-group i {
+    font-size: 1.85rem;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 16px rgba(124, 109, 240, 0.5));
+    animation: trophyGlow 3.2s ease-in-out infinite;
+}
+
+@keyframes trophyGlow {
+    0%, 100% { filter: drop-shadow(0 0 12px rgba(124, 109, 240, 0.4)); }
+    50%      { filter: drop-shadow(0 0 24px rgba(167, 139, 250, 0.8)); }
+}
+
+.title-group h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(120deg, #f0f3ff 0%, #a78bfa 55%, #6ee7b7 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.subtitle {
+    padding: 5px 14px;
+    border-radius: 30px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--accent-3);
+    background: rgba(110, 231, 183, 0.08);
+    border: 1px solid rgba(110, 231, 183, 0.2);
+    white-space: nowrap;
+}
+
+/* ============================================================
+   STATS CARDS
+   ============================================================ */
+.stats-grid {
+    text-align: center;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+}
+
+.stat-card {
+    position: relative;
+    padding: 22px 22px 20px;
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    transition: transform var(--transition), border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.6), transparent);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(124, 109, 240, 0.28);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+}
+.stat-card:hover::before { opacity: 1; }
+
+.stat-label {
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.6px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+.stat-number {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.1;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-sub {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    margin-top: 6px;
+}
+
+/* ============================================================
+   PODIUM
+   ============================================================ */
+.podium-section {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 20px;
+    padding: 24px 0 10px;
+    flex-wrap: wrap;
+}
+
+.podium-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 26px 22px 28px;
+    width: 190px;
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-lg);
+    transition: transform var(--transition), border-color 0.4s ease, box-shadow 0.4s ease;
+    overflow: hidden;
+}
+
+/* Light beam below each podium */
+.podium-card::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 68%;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent-gradient);
+    filter: blur(1px);
+    opacity: 0.55;
+}
+
+.podium-card:hover {
+    transform: translateY(-8px);
+    border-color: rgba(124, 109, 240, 0.4);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+}
+
+/* Medal emoji */
+.podium-card .rank-badge {
+    font-size: 1.9rem;
+    line-height: 1;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
+}
+
+/* Avatar */
+.podium-card .avatar {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: #0b0e1a;
+    background: var(--accent-gradient);
+    transition: transform var(--transition);
+}
+
+/* Rotating ring on hover */
+.podium-card .avatar::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg,
+        var(--accent-1), var(--accent-2), var(--accent-3), var(--accent-1));
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    animation: ringSpin 4s linear infinite;
+}
+
+@keyframes ringSpin { to { transform: rotate(360deg); } }
+
+.podium-card:hover .avatar::before { opacity: 1; }
+.podium-card:hover .avatar { transform: scale(1.08); }
+
+.podium-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-align: center;
+    word-break: break-word;
+    max-width: 100%;
+}
+
+.podium-tasks {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 14px;
+    border-radius: 30px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    background: rgba(124, 109, 240, 0.1);
+    color: var(--accent-2);
+    border: 1px solid rgba(124, 109, 240, 0.2);
+}
+
+.podium-tasks strong {
+    color: var(--text-primary);
+    font-weight: 800;
+    font-size: 0.9rem;
+}
+
+/* ---------- FIRST PLACE ---------- */
+.podium-card.first {
+    order: 2;
+    width: 220px;
+    padding: 32px 24px 32px;
+    border-color: rgba(251, 191, 36, 0.35);
+    background:
+        radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.13), transparent 62%),
+        rgba(255, 255, 255, 0.03);
+    box-shadow:
+        0 0 0 1px rgba(251, 191, 36, 0.1),
+        0 20px 60px rgba(251, 191, 36, 0.15);
+}
+
+.podium-card.first::after {
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    opacity: 0.85;
+}
+
+.podium-card.first .rank-badge {
+    font-size: 2.5rem;
+    animation: crownFloat 2.4s ease-in-out infinite;
+}
+
+@keyframes crownFloat {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50%      { transform: translateY(-5px) rotate(-3deg); }
+}
+
+.podium-card.first .avatar {
+    width: 94px;
+    height: 94px;
+    font-size: 2.1rem;
+    background: linear-gradient(145deg, #fde68a 0%, #fbbf24 50%, #d97706 100%);
+    color: #3b2000;
+    box-shadow:
+        0 0 0 4px rgba(251, 191, 36, 0.13),
+        0 12px 32px rgba(251, 191, 36, 0.35);
+}
+
+.podium-card.first .podium-tasks {
+    background: rgba(251, 191, 36, 0.1);
+    color: var(--gold);
+    border-color: rgba(251, 191, 36, 0.25);
+}
+
+/* Floating confetti dots */
+.podium-card.first::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        radial-gradient(2px 2px at 20% 30%, rgba(251, 191, 36, 0.65), transparent),
+        radial-gradient(1.5px 1.5px at 80% 22%, rgba(251, 191, 36, 0.5), transparent),
+        radial-gradient(2px 2px at 60% 72%, rgba(251, 191, 36, 0.45), transparent),
+        radial-gradient(1px 1px at 30% 82%, rgba(251, 191, 36, 0.55), transparent),
+        radial-gradient(1.5px 1.5px at 72% 52%, rgba(251, 191, 36, 0.4), transparent);
+    animation: confettiDrift 6s ease-in-out infinite;
+    pointer-events: none;
+    opacity: 0.7;
+}
+
+@keyframes confettiDrift {
+    0%, 100% { transform: translateY(0); opacity: 0.5; }
+    50%      { transform: translateY(-8px); opacity: 0.9; }
+}
+
+/* ---------- SECOND ---------- */
+.podium-card.second { order: 1; }
+.podium-card.second .avatar {
+    background: linear-gradient(145deg, #f8fafc 0%, #d1d5db 50%, #9ca3af 100%);
+    color: #1f2937;
+    box-shadow:
+        0 0 0 3px rgba(209, 213, 219, 0.13),
+        0 8px 24px rgba(209, 213, 219, 0.22);
+}
+
+/* ---------- THIRD ---------- */
+.podium-card.third { order: 3; }
+.podium-card.third .avatar {
+    background: linear-gradient(145deg, #fcd34d 0%, #d97706 50%, #92400e 100%);
+    color: #fff7ed;
+    box-shadow:
+        0 0 0 3px rgba(217, 119, 6, 0.13),
+        0 8px 24px rgba(217, 119, 6, 0.25);
+}
+
+/* ============================================================
+   BOTTOM LIST — FULL WIDTH
+   ============================================================ */
+.list-section {
+    position: relative;
+    background:
+        radial-gradient(ellipse 60% 40% at 0% 0%, rgba(124, 109, 240, 0.09), transparent 62%),
+        radial-gradient(ellipse 50% 40% at 100% 100%, rgba(110, 231, 183, 0.07), transparent 62%),
+        rgba(255, 255, 255, 0.02);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: var(--radius-lg);
+    padding: 26px 0 22px;          /* ← 0 horizontal padding */
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.list-section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(167, 139, 250, 0.13) 1px, transparent 1px);
+    background-size: 22px 22px;
+    -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+    animation: gridDrift 30s linear infinite;
+    pointer-events: none;
+    z-index: 0;
+}
+
+@keyframes gridDrift {
+    0%   { background-position: 0 0; }
+    100% { background-position: 22px 22px; }
+}
+
+/* Header keeps its own inner padding */
+.list-header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin: 0 24px 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.list-header h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+}
+
+.list-header h3 i {
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-size: 1.1rem;
+}
+
+.count-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 14px;
+    border-radius: 30px;
+    background: rgba(110, 231, 183, 0.08);
+    border: 1px solid rgba(110, 231, 183, 0.2);
+    color: var(--accent-3);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+}
+
+.count-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-3);
+    box-shadow: 0 0 10px var(--accent-3);
+    animation: livePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(0.65); opacity: 0.5; }
+}
+
+/* ==== TABLE WRAPPER — full width, no scroll, no side padding ==== */
+.leaderboard-wrapper {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    margin: 0;
+    padding: 0 24px;              /* match list-header margins */
+    overflow: visible;
+    box-sizing: border-box;
+}
+
+/* ==== TABLE — forced 100% width ==== */
+.leaderboard-table {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: separate;
+    border-spacing: 0 10px;
+    table-layout: fixed;
+}
+
+.leaderboard-table thead th:nth-child(1) { width: 84px; }
+.leaderboard-table thead th:nth-child(2) { width: auto; }   /* ← absorbs space */
+.leaderboard-table thead th:nth-child(3) { width: 200px; }  /* score column */
+
+.leaderboard-table thead th {
+    padding: 6px 20px 10px;
+    text-align: left;
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.6px;
+    color: var(--text-muted);
+}
+
+
+/* Row cells — full width cards */
+.leaderboard-table tbody tr {
+    width: 100%;
+}
+
+.leaderboard-table tbody td {
+    padding: 16px 20px;
+    background: rgba(255, 255, 255, 0.02);
+    border-top: 1px solid rgba(255, 255, 255, 0.045);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+    position: relative;
+    overflow: hidden;
+    transition:
+        transform var(--transition),
+        background 0.4s ease,
+        border-color 0.4s ease;
+}
+
+.leaderboard-table thead th:nth-child(1) { width: 84px; }
+.leaderboard-table thead th:nth-child(2) { width: 100%; }   /* ← force full stretch */
+.leaderboard-table thead th:nth-child(3) { width: 200px; }
+
+.leaderboard-table tbody tr:nth-child(1) { animation-delay: 0s; }
+.leaderboard-table tbody tr:nth-child(2) { animation-delay: 0.06s; }
+.leaderboard-table tbody tr:nth-child(3) { animation-delay: 0.12s; }
+.leaderboard-table tbody tr:nth-child(4) { animation-delay: 0.18s; }
+.leaderboard-table tbody tr:nth-child(5) { animation-delay: 0.24s; }
+.leaderboard-table tbody tr:nth-child(6) { animation-delay: 0.30s; }
+.leaderboard-table tbody tr:nth-child(7) { animation-delay: 0.36s; }
+.leaderboard-table tbody tr:nth-child(8) { animation-delay: 0.42s; }
+.leaderboard-table tbody tr:nth-child(9) { animation-delay: 0.48s; }
+.leaderboard-table tbody tr:nth-child(10) { animation-delay: 0.54s; }
+.leaderboard-table tbody tr:nth-child(n+11) { animation-delay: 0.60s; }
+
+@keyframes rowEnter {
+    0%   { opacity: 0; transform: translateX(-30px) scale(0.96); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.leaderboard-table tbody td {
+    padding: 16px 20px;
+    background: rgba(255, 255, 255, 0.02);
+    border-top: 1px solid rgba(255, 255, 255, 0.045);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+    position: relative;
+    overflow: hidden;
+    transition:
+        transform var(--transition),
+        background 0.4s ease,
+        border-color 0.4s ease;
+}
+
+.leaderboard-table tbody td:first-child {
+    border-left: 1px solid rgba(255, 255, 255, 0.045);
+    border-radius: 16px 0 0 16px;
+}
+.leaderboard-table tbody td:last-child {
+    border-right: 1px solid rgba(255, 255, 255, 0.045);
+    border-radius: 0 16px 16px 0;
+}
+
+/* Spot-light hover */
+.leaderboard-table tbody td::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%),
+        rgba(124, 109, 240, 0.16), transparent 55%);
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    pointer-events: none;
+}
+.leaderboard-table tbody tr:hover td::before { opacity: 1; }
+
+.leaderboard-table tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(124, 109, 240, 0.22);
+    transform: translateY(-2px);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.32);
+}
+
+/* ==== RANK COLUMN ==== */
+.leaderboard-table .rank_col,
+.leaderboard-table .rank-col {
+    width: 84px;
+    padding-left: 20px !important;
+    text-align: left;
+}
+
+.leaderboard-table .rank_col .rank-badge,
+.leaderboard-table .rank-col .rank-badge,
+.leaderboard-table .rank-number {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50% !important;
+    font-size: 0.92rem !important;
+    font-weight: 800 !important;
+    font-variant-numeric: tabular-nums;
+    line-height: 1 !important;
+    letter-spacing: 0 !important;
+    color: var(--text-secondary) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    background-clip: border-box !important;
+    -webkit-text-fill-color: currentColor !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
+    transition:
+        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.45s ease,
+        background 0.45s ease,
+        border-color 0.45s ease;
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+}
+
+.leaderboard-table tbody tr:hover .rank_col .rank-badge,
+.leaderboard-table tbody tr:hover .rank-col .rank-badge,
+.leaderboard-table tbody tr:hover .rank-number {
+    transform: scale(1.12);
+    border-color: rgba(124, 109, 240, 0.35) !important;
+    box-shadow: 0 0 20px rgba(124, 109, 240, 0.3);
+}
+
+/* Top-3 medal circles */
+.leaderboard-table .rank-badge.gold {
+    background: linear-gradient(145deg, #fde68a 0%, #fbbf24 45%, #d97706 100%) !important;
+    color: #3b2000 !important;
+    border-color: rgba(251, 191, 36, 0.75) !important;
+    box-shadow:
+        0 0 0 4px rgba(251, 191, 36, 0.1),
+        0 6px 18px rgba(251, 191, 36, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+}
+.leaderboard-table .rank-badge.silver {
+    background: linear-gradient(145deg, #f8fafc 0%, #d1d5db 45%, #9ca3af 100%) !important;
+    color: #1f2937 !important;
+    border-color: rgba(209, 213, 219, 0.85) !important;
+    box-shadow:
+        0 0 0 4px rgba(209, 213, 219, 0.1),
+        0 6px 18px rgba(209, 213, 219, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+.leaderboard-table .rank-badge.bronze {
+    background: linear-gradient(145deg, #fcd34d 0%, #d97706 50%, #92400e 100%) !important;
+    color: #fff7ed !important;
+    border-color: rgba(217, 119, 6, 0.8) !important;
+    box-shadow:
+        0 0 0 4px rgba(217, 119, 6, 0.1),
+        0 6px 18px rgba(217, 119, 6, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+.leaderboard-table .rank-badge.gold::before,
+.leaderboard-table .rank-badge.silver::before,
+.leaderboard-table .rank-badge.bronze::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(115deg,
+        transparent 30%,
+        rgba(255, 255, 255, 0.55) 50%,
+        transparent 70%);
+    background-size: 250% 100%;
+    animation: medalShine 3.2s ease-in-out infinite;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+}
+
+@keyframes medalShine {
+    0%   { background-position: 250% 0; }
+    60%  { background-position: -250% 0; }
+    100% { background-position: -250% 0; }
+}
+
+.leaderboard-table .rank_col .other,
+.leaderboard-table .rank-col .other {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1.5px solid rgba(255, 255, 255, 0.08);
+    transition: var(--transition);
+}
+
+/* ==== AVATAR ==== */
+.leaderboard-table .table-avatar,
+.leaderboard-table .mini-avatar {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--accent-gradient);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 1rem;
+    color: #0b0e1a;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 0;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.leaderboard-table .table-avatar::before,
+.leaderboard-table .mini-avatar::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg,
+        var(--accent-1), var(--accent-2), var(--accent-3), var(--accent-1));
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    animation: ringSpin 3.5s linear infinite;
+}
+
+@keyframes ringSpin { to { transform: rotate(360deg); } }
+
+.leaderboard-table tbody tr:hover .table-avatar::before,
+.leaderboard-table tbody tr:hover .mini-avatar::before { opacity: 1; }
+
+.leaderboard-table tbody tr:hover .table-avatar,
+.leaderboard-table tbody tr:hover .mini-avatar {
+    transform: scale(1.1);
+}
+
+/* ==== USER COLUMN ==== */
+.leaderboard-table .user-col {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    width: 100%;
+}
+
+.leaderboard-table .user-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.leaderboard-table .user-name,
+.leaderboard-table .user-info .name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    transition: color 0.35s ease, text-shadow 0.35s ease;
+}
+
+.leaderboard-table tbody tr:hover .user-name,
+.leaderboard-table tbody tr:hover .user-info .name {
+    color: #fff;
+    text-shadow: 0 0 14px rgba(167, 139, 250, 0.5);
+}
+
+.leaderboard-table .bg,
+.leaderboard-table .you-badge {
+    display: inline-flex !important;
+    align-items: center;
+    padding: 3px 10px !important;
+    border-radius: 20px !important;
+    font-size: 0.58rem !important;
+    font-weight: 800 !important;
+    text-transform: uppercase;
+    letter-spacing: 1.1px;
+    background: var(--accent-gradient) !important;
+    color: #0b0e1a !important;
+    box-shadow: 0 0 12px rgba(124, 109, 240, 0.5);
+    animation: youPulse 2.2s ease-in-out infinite;
+    flex-shrink: 0;
+    margin: 0 !important;
+}
+
+@keyframes youPulse {
+    0%, 100% { box-shadow: 0 0 8px rgba(124, 109, 240, 0.4); }
+    50%      { box-shadow: 0 0 20px rgba(124, 109, 240, 0.8),
+                           0 0 36px rgba(167, 139, 250, 0.35); }
+}
+
+/* ==== SCORE ==== */
+.leaderboard-table .tasks-col,
+.leaderboard-table .score-col {
+    text-align: right;
+    font-weight: 700;
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent-3);
+    transition: transform 0.4s ease, filter 0.4s ease;
+    width: 200px;
+}
+
+.leaderboard-table tbody tr:hover .tasks-col,
+.leaderboard-table tbody tr:hover .score-col {
+    transform: scale(1.05);
+    filter: drop-shadow(0 0 12px rgba(110, 231, 183, 0.55));
+}
+
+.leaderboard-table .score-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    width: 100%;
+}
+
+.leaderboard-table .score-line {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    justify-content: flex-end;
+}
+
+.leaderboard-table .score-value {
+    font-size: 1.35rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    transition: transform 0.4s ease, filter 0.4s ease;
+}
+
+.leaderboard-table .score-unit {
+    font-size: 0.58rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1.1px;
+}
+
+.leaderboard-table .score-bar {
+    width: 100%;
+    max-width: 100%;
+    height: 3px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+    position: relative;
+}
+
+.leaderboard-table .score-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 3px;
+    background: var(--accent-gradient);
+    box-shadow: 0 0 10px rgba(124, 109, 240, 0.6);
+    transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==== CURRENT USER ROW ==== */
+.leaderboard-table tbody tr.current-user-row td,
+.leaderboard-table tbody tr:has(.bg) td,
+.leaderboard-table tbody tr:has(.you-badge) td {
+    background: linear-gradient(90deg,
+        rgba(124, 109, 240, 0.12) 0%,
+        rgba(110, 231, 183, 0.05) 100%) !important;
+    border-color: rgba(124, 109, 240, 0.32) !important;
+}
+
+.leaderboard-table tbody tr.current-user-row td:first-child,
+.leaderboard-table tbody tr:has(.bg) td:first-child,
+.leaderboard-table tbody tr:has(.you-badge) td:first-child {
+    box-shadow: inset 4px 0 0 var(--accent-1);
+}
+
+.leaderboard-table tbody tr.current-user-row,
+.leaderboard-table tbody tr:has(.bg),
+.leaderboard-table tbody tr:has(.you-badge) {
+    background: transparent !important;
+    border-left: none !important;
+    position: relative;
+}
+
+.leaderboard-table tbody tr.current-user-row::after,
+.leaderboard-table tbody tr:has(.bg)::after,
+.leaderboard-table tbody tr:has(.you-badge)::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 16px;
+    padding: 1.2px;
+    background: conic-gradient(from var(--angle, 0deg),
+        transparent 0deg,
+        var(--accent-1) 60deg,
+        var(--accent-2) 130deg,
+        var(--accent-3) 200deg,
+        transparent 260deg,
+        transparent 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+    animation: conicSpin 4s linear infinite;
+    pointer-events: none;
+    z-index: 3;
+}
+
+@property --angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
+@keyframes conicSpin { to { --angle: 360deg; } }
+
+/* ==== SEPARATOR ==== */
+.leaderboard-table .separator-row td,
+.leaderboard-table tbody tr.separator-row td {
+    padding: 4px 0 !important;
+    background: none !important;
+    border: none !important;
+    text-align: center;
+}
+
+.leaderboard-table .separator-row td span,
+.leaderboard-table tbody tr.separator-row td span {
+    color: var(--text-muted);
+    font-size: 1rem;
+    letter-spacing: 14px;
+    opacity: 0.45;
+    display: inline-block;
+    animation: sepDrift 2.5s ease-in-out infinite;
+}
+
+@keyframes sepDrift {
+    0%, 100% { opacity: 0.3; transform: translateY(0); }
+    50%      { opacity: 0.7; transform: translateY(-2px); }
+}
+
+
+
+/* ==================================================================
+   FIXED RANK NUMBERS (GOLD / SILVER / BRONZE)
+   ================================================================== */
+
+.leaderboard-table .rank-number.gold,
+.leaderboard-table .rank-number.silver,
+.leaderboard-table .rank-number.bronze {
+    position: relative;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50% !important;
+    font-size: 1rem !important;
+    font-weight: 800 !important;
+    z-index: 1;
+}
+
+/* Gold */
+.leaderboard-table .rank-number.gold {
+    background: linear-gradient(145deg, #fde68a, #fbbf24, #d97706) !important;
+    color: #3b2000 !important;
+    border: 1.5px solid rgba(251, 191, 36, 0.75) !important;
+    box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.10), 0 6px 18px rgba(251, 191, 36, 0.40) !important;
+}
+
+/* Silver */
+.leaderboard-table .rank-number.silver {
+    background: linear-gradient(145deg, #f8fafc, #d1d5db, #9ca3af) !important;
+    color: #1f2937 !important;
+    border: 1.5px solid rgba(209, 213, 219, 0.85) !important;
+    box-shadow: 0 0 0 4px rgba(209, 213, 219, 0.10), 0 6px 18px rgba(209, 213, 219, 0.35) !important;
+}
+
+/* Bronze */
+.leaderboard-table .rank-number.bronze {
+    background: linear-gradient(145deg, #fcd34d, #d97706, #92400e) !important;
+    color: #fff7ed !important;
+    border: 1.5px solid rgba(217, 119, 6, 0.80) !important;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.10), 0 6px 18px rgba(217, 119, 6, 0.40) !important;
+}
+
+/* The Shine Effect - z-index: -1 keeps it BEHIND the number */
+.leaderboard-table .rank-number.gold::before,
+.leaderboard-table .rank-number.silver::before,
+.leaderboard-table .rank-number.bronze::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
+    background-size: 250% 100%;
+    animation: medalShine 3.2s ease-in-out infinite;
+    pointer-events: none;
+    z-index: -1; /* This ensures it doesn't cover the number */
+    mix-blend-mode: overlay;
+}
+
+@keyframes medalShine {
+    0%   { background-position: 250% 0; }
+    60%  { background-position: -250% 0; }
+    100% { background-position: -250% 0; }
+}
+
+/* ==================================================================
+   TOP 3 PROFILE CARDS & CROWN
+   ================================================================== */
+
+/* Highlight Top 3 Rows as Profile Cards */
+.leaderboard-table tbody tr:nth-child(1),
+.leaderboard-table tbody tr:nth-child(2),
+.leaderboard-table tbody tr:nth-child(3) {
+    background: rgba(255, 255, 255, 0.04) !important;
+    box-shadow: inset 0 0 20px rgba(124, 109, 240, 0.05);
+}
+
+.leaderboard-table tbody tr:nth-child(1) td {
+    border-top: 1px solid rgba(251, 191, 36, 0.3) !important;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.1) !important;
+}
+.leaderboard-table tbody tr:nth-child(2) td {
+    border-top: 1px solid rgba(209, 213, 219, 0.3) !important;
+    border-bottom: 1px solid rgba(209, 213, 219, 0.1) !important;
+}
+.leaderboard-table tbody tr:nth-child(3) td {
+    border-top: 1px solid rgba(217, 119, 6, 0.3) !important;
+    border-bottom: 1px solid rgba(217, 119, 6, 0.1) !important;
+}
+
+/* ==================================================================
+   RANK NUMBER BACKGROUNDS (GOLD / SILVER / BRONZE)
+   ================================================================== */
+.leaderboard-table .rank-number.gold {
+    background: linear-gradient(145deg, #fde68a 0%, #fbbf24 45%, #d97706 100%) !important;
+    color: #3b2000 !important;
+    border-color: rgba(251, 191, 36, 0.75) !important;
+    box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.10), 0 6px 18px rgba(251, 191, 36, 0.40) !important;
+}
+.leaderboard-table .rank-number.silver {
+    background: linear-gradient(145deg, #f8fafc 0%, #d1d5db 45%, #9ca3af 100%) !important;
+    color: #1f2937 !important;
+    border-color: rgba(209, 213, 219, 0.85) !important;
+    box-shadow: 0 0 0 4px rgba(209, 213, 219, 0.10), 0 6px 18px rgba(209, 213, 219, 0.35) !important;
+}
+.leaderboard-table .rank-number.bronze {
+    background: linear-gradient(145deg, #fcd34d 0%, #d97706 50%, #92400e 100%) !important;
+    color: #fff7ed !important;
+    border-color: rgba(217, 119, 6, 0.80) !important;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.10), 0 6px 18px rgba(217, 119, 6, 0.40) !important;
+}
+
+/* Shine effect for the numbers */
+.leaderboard-table .rank-number.gold::before,
+.leaderboard-table .rank-number.silver::before,
+.leaderboard-table .rank-number.bronze::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+    background-size: 250% 100%;
+    animation: medalShine 3.2s ease-in-out infinite;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+}
+
+/* ==================================================================
+   CROWN ICON FOR 1ST PLACE
+   ================================================================== */
+/* ==================================================================
+   CROWNS FOR TOP 3 (GOLD / SILVER / BRONZE)
+   ================================================================== */
+.leaderboard-table .mini-avatar {
+    position: relative;
+    overflow: visible; /* allow crown to sit above the avatar */
+}
+
+.crown-icon {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    font-size: 1.4rem;
+    z-index: 10;
+    pointer-events: none;
+    animation: crownFloat 2.5s ease-in-out infinite;
+}
+
+/* GOLD — 1st place */
+.crown-gold {
+    color: #fbbf24;
+    transform: translateX(-50%) rotate(-10deg);
+    text-shadow:
+        0 0 10px rgba(251, 191, 36, 0.9),
+        0 0 22px rgba(251, 191, 36, 0.5),
+        0 4px 6px rgba(0, 0, 0, 0.5);
+    filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.7));
+}
+
+/* SILVER — 2nd place */
+.crown-silver {
+    color: #e5e7eb;
+    transform: translateX(-50%) rotate(-6deg);
+    text-shadow:
+        0 0 10px rgba(229, 231, 235, 0.9),
+        0 0 22px rgba(209, 213, 219, 0.5),
+        0 4px 6px rgba(0, 0, 0, 0.5);
+    filter: drop-shadow(0 0 6px rgba(209, 213, 219, 0.7));
+}
+
+/* BRONZE — 3rd place */
+.crown-bronze {
+    color: #d97706;
+    transform: translateX(-50%) rotate(-4deg);
+    text-shadow:
+        0 0 10px rgba(217, 119, 6, 0.9),
+        0 0 22px rgba(217, 119, 6, 0.5),
+        0 4px 6px rgba(0, 0, 0, 0.5);
+    filter: drop-shadow(0 0 6px rgba(217, 119, 6, 0.7));
+}
+
+/* Shared float animation — keep base transform via CSS vars */
+.crown-gold   { --base-rot: -10deg; }
+.crown-silver { --base-rot: -6deg;  }
+.crown-bronze { --base-rot: -4deg;  }
+
+@keyframes crownFloat {
+    0%, 100% {
+        transform: translateX(-50%) translateY(0) rotate(var(--base-rot));
+    }
+    50% {
+        transform: translateX(-50%) translateY(-5px) rotate(calc(var(--base-rot) + 8deg));
+    }
+}
+
+
+
+/* ==================================================================
+   PREMIUM PODIUM POLISH - FIXED NUMBERS
+   ================================================================== */
+
+/* 1. Give the top 3 rows a bit more vertical breathing room */
+.leaderboard-table tbody tr:nth-child(1) td,
+.leaderboard-table tbody tr:nth-child(2) td,
+.leaderboard-table tbody tr:nth-child(3) td {
+    padding-top: 24px;
+    padding-bottom: 24px;
+}
+
+/* 2. Fix the "YOU" badge double-outline on the first row */
+.leaderboard-table tbody tr:nth-child(1).current-user-row::after {
+    display: none !important; 
+}
+
+/* 3. FORCE THE NUMBERS TO BE VISIBLE (Fixes the disappearing act) */
+.leaderboard-table .rank-number.gold {
+    background: linear-gradient(145deg, #fde68a 0%, #fbbf24 45%, #d97706 100%) !important;
+    color: #3b2000 !important; /* Dark text for contrast */
+    border-color: rgba(251, 191, 36, 0.75) !important;
+    box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.10), 0 6px 18px rgba(251, 191, 36, 0.40) !important;
+    display: inline-flex !important; 
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50% !important;
+}
+
+.leaderboard-table .rank-number.silver {
+    background: linear-gradient(145deg, #f8fafc 0%, #d1d5db 45%, #9ca3af 100%) !important;
+    color: #1f2937 !important; /* Dark text */
+    border-color: rgba(209, 213, 219, 0.85) !important;
+    box-shadow: 0 0 0 4px rgba(209, 213, 219, 0.10), 0 6px 18px rgba(209, 213, 219, 0.35) !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50% !important;
+}
+
+.leaderboard-table .rank-number.bronze {
+    background: linear-gradient(145deg, #fcd34d 0%, #d97706 50%, #92400e 100%) !important;
+    color: #fff7ed !important; /* Light text for dark bronze */
+    border-color: rgba(217, 119, 6, 0.80) !important;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.10), 0 6px 18px rgba(217, 119, 6, 0.40) !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50% !important;
+}
+
+/* Ensure the shine effect stays on the numbers */
+.leaderboard-table .rank-number.gold::before,
+.leaderboard-table .rank-number.silver::before,
+.leaderboard-table .rank-number.bronze::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+    background-size: 250% 100%;
+    animation: medalShine 3.2s ease-in-out infinite;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+}
+
+/* 4. Custom Avatars for Top 3 (Overrides default gradient) */
+.leaderboard-table tbody tr:nth-child(1) .mini-avatar {
+    background: linear-gradient(145deg, #fde68a, #fbbf24, #d97706) !important;
+    color: #3b2000 !important;
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.4);
+    animation: breathe-gold 3s ease-in-out infinite;
+}
+
+.leaderboard-table tbody tr:nth-child(2) .mini-avatar {
+    background: linear-gradient(145deg, #f8fafc, #d1d5db, #9ca3af) !important;
+    color: #1f2937 !important;
+    box-shadow: 0 0 20px rgba(209, 213, 219, 0.3);
+    animation: breathe-silver 3s ease-in-out infinite;
+}
+
+.leaderboard-table tbody tr:nth-child(3) .mini-avatar {
+    background: linear-gradient(145deg, #fcd34d, #d97706, #92400e) !important;
+    color: #fff7ed !important;
+    box-shadow: 0 0 20px rgba(217, 119, 6, 0.4);
+    animation: breathe-bronze 3s ease-in-out infinite;
+}
+
+/* 5. Breathing Glow Animations */
+@keyframes breathe-gold {
+    0%, 100% { box-shadow: 0 0 15px rgba(251, 191, 36, 0.3); }
+    50%      { box-shadow: 0 0 30px rgba(251, 191, 36, 0.7); }
+}
+@keyframes breathe-silver {
+    0%, 100% { box-shadow: 0 0 12px rgba(209, 213, 219, 0.2); }
+    50%      { box-shadow: 0 0 25px rgba(209, 213, 219, 0.6); }
+}
+@keyframes breathe-bronze {
+    0%, 100% { box-shadow: 0 0 15px rgba(217, 119, 6, 0.3); }
+    50%      { box-shadow: 0 0 30px rgba(217, 119, 6, 0.7); }
+}
+
+/* 6. Make the separator between Top 3 and the rest look intentional */
+.leaderboard-table tr.separator-row td {
+    padding: 16px 0 !important;
+}
+.leaderboard-table tr.separator-row td span {
+    font-size: 0.8rem;
+    letter-spacing: 20px;
+    color: var(--accent-1);
+    opacity: 0.6;
+    text-shadow: 0 0 10px var(--accent-1);
+}
+
+/* 7. Add subtle medal-colored left borders to the top 3 cards */
+.leaderboard-table tbody tr:nth-child(1) td:first-child { box-shadow: inset 4px 0 0 var(--gold); }
+.leaderboard-table tbody tr:nth-child(2) td:first-child { box-shadow: inset 4px 0 0 var(--silver); }
+.leaderboard-table tbody tr:nth-child(3) td:first-child { box-shadow: inset 4px 0 0 var(--bronze); }
+
+
+    </style>
+</head>
+<body>
+
+    <!-- ====== AMBIENT GLOW ====== -->
+    <div class="glow-orb glow-orb--1"></div>
+    <div class="glow-orb glow-orb--2"></div>
+
+    <!-- ====== LEADERBOARD CONTAINER ====== -->
+    <div class="leaderboard-container">
+
+        <!-- Header -->
+        <header class="leaderboard-header">
+            <a href="#" class="back-link" onclick="history.back(); return false;">
+                <i class="fas fa-arrow-left"></i> Dashboard
+            </a>
+            <div class="title-group">
+                <i class="fas fa-trophy"></i>
+                <h1>Leaderboard</h1>
+                <span class="subtitle">Top Task Masters</span>
+            </div>
+            <div style="width:100px;"></div> <!-- spacer -->
+        </header>
+
+        <!-- Stats -->
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <div class="stat-label">Total Users</div>
+                <div class="stat-number" data-target="{{total_users}}">{{total_users}}</div>
+                <div class="stat-sub">active members</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Tasks Completed</div>
+                <div class="stat-number" data-target="{{total_completed_tasks}}">{{total_completed_tasks}}</div>
+                <div class="stat-sub">across all users</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Top Performer</div>
+                <div class="stat-number" style="font-size:1.6rem; -webkit-text-fill-color: var(--gold);">🏆 {{top_1.username}}</div>
+                <div class="stat-sub">{{top_1.total_completed_tasks}} tasks done</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg. Tasks/User</div>
+                <div class="stat-number" data-target="{{avg_tasks_per_user}}">{{avg_tasks_per_user}}</div>
+                <div class="stat-sub">per member</div>
+            </div>
+        </div>
+
+        <!-- Podium -->
+        <div class="podium-section" id="podiumSection">
+            <!-- 2nd Place -->
+            {% if top_2 %}
+            <div class="podium-card second">
+                <div class="rank-badge">🥈</div>
+                <div class="avatar"> {{top_2.username|make_list|first|upper}}</div>
+                <div class="podium-name">{{top_2.username}}</div>
+                {% comment %} <div class="podium-email"></div> {% endcomment %}
+                <div class="podium-tasks"><strong>{{top_2.scores}}</strong> Points</div>
+            </div>
+            {% endif %}
+            <!-- 1st Place -->
+            {% if top_1 %}
+            <div class="podium-card first">
+                <div class="rank-badge">🥇</div>
+                <div class="avatar">{{top_1.username|make_list|first|upper}}</div>
+                <div class="podium-name">{{top_1.username}}</div>
+                {% comment %} <div class="podium-email">sarah@taskmaster.io</div> {% endcomment %}
+                <div class="podium-tasks"><strong>{{top_1.scores}}</strong> Points</div>
+            </div>
+            {% endif %}
+            <!-- 3rd Place -->
+            {% if top_3 %}
+            <div class="podium-card third">
+                <div class="rank-badge">🥉</div>
+                <div class="avatar">{{top_3.username|make_list|first|upper}}</div>
+                <div class="podium-name">{{top_3.username}}</div>
+                {% comment %} <div class="podium-email">jamie@taskmaster.io</div> {% endcomment %}
+                <div class="podium-tasks"><strong>{{top_3.scores}}</strong> Points</div>
+            </div>
+            {% endif %}
+        </div>
+
+       <!-- Full List -->
+        <!-- Full List -->
+<div class="list-section">
+    <div class="list-header">
+        <h3><i class="fas fa-list-ul"></i> All Performers</h3>
+        <span class="count-badge">Live · Top 10</span>
+    </div>
+    
+    <div class="leaderboard-wrapper">
+        <table class="leaderboard-table" id="leaderboardTable">
+            <thead>
+                <tr>
+                    <th style="width:80px;">Rank</th>
+                    <th>User</th>
+                    <th style="width:170px; text-align:right;">Score</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                {% for u in top_users %}
+                    <!-- Separator Line for the rest of the list -->
+                    {% if forloop.counter == 4 %}
+                        <tr class="separator-row">
+                            <td colspan="3"><span>• • •</span></td>
+                        </tr>
+                    {% endif %}
+
+                    <tr class="leaderboard-row {% if u.id == request.user.id %}current-user-row{% endif %} rank-{{ forloop.counter }}"
+                        data-score="{{ u.scores }}"
+                        style="--row-index:{{ forloop.counter0 }};">
+                        <td class="rank-col">
+                            <span class="rank-number 
+                                {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% elif forloop.counter == 3 %}bronze{% endif %}">
+                                {{ forloop.counter }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="user-col">
+                                <!-- ADDED CROWN TO 1ST PLACE AVATAR -->
+                                <div class="mini-avatar">
+                                    {{ u.username|make_list|first|upper }}
+                                    {% if forloop.counter == 1 %}
+                                        <i class="fas fa-crown crown-icon crown-gold"></i>
+                                    {% elif forloop.counter == 2 %}
+                                        <i class="fas fa-crown crown-icon crown-silver"></i>
+                                    {% elif forloop.counter == 3 %}
+                                        <i class="fas fa-crown crown-icon crown-bronze"></i>
+                                    {% endif %}
+                                </div>
+                                <div class="user-info">
+                                    <span class="name">{{ u.username }}</span>
+                                    {% if u.id == request.user.id %}
+                                        <span class="you-badge">You</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td class="score-col">
+                            <div class="score-wrap">
+                                <div class="score-line">
+                                    <span class="score-value">{{ u.scores }}</span>
+                                    <span class="score-unit">pts</span>
+                                </div>
+                                <div class="score-bar">
+                                    <div class="score-bar-fill" data-score="{{ u.scores }}">{{ u.scores }}</div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+
+                {% if not is_top_ten %}
+    <tr class="separator-row">
+        <td colspan="3"><span>• • •</span></td>
+    </tr>
+    <tr class="leaderboard-row current-user-row"
+        data-score="{{ user.scores }}"
+        style="--row-index:99;">
+        <td class="rank-col">
+            <span class="rank-number
+                {% if user_rank == 1 %}gold{% elif user_rank == 2 %}silver{% elif user_rank == 3 %}bronze{% endif %}">
+                {{ user_rank }}
+            </span>
+        </td>
+        <td>
+            <div class="user-col">
+                <div class="mini-avatar">
+                    {{ user.username|make_list|first|upper }}
+                    {% if user_rank == 1 %}
+                        <i class="fas fa-crown crown-icon crown-gold"></i>
+                    {% elif user_rank == 2 %}
+                        <i class="fas fa-crown crown-icon crown-silver"></i>
+                    {% elif user_rank == 3 %}
+                        <i class="fas fa-crown crown-icon crown-bronze"></i>
+                    {% endif %}
+                </div>
+                <div class="user-info">
+                    <span class="name">{{ user.username }}</span>
+                    <span class="you-badge">You</span>
+                </div>
+            </div>
+        </td>
+        <td class="score-col">
+            <div class="score-wrap">
+                <div class="score-line">
+                    <span class="score-value">{{ user.scores }}</span>
+                    <span class="score-unit">pts</span>
+                </div>
+                <div class="score-bar">
+                    <div class="score-bar-fill" data-score="{{ user.scores }}"></div>
+                </div>
+            </div>
+        </td>
+    </tr>
+{% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+    <!-- ====== JAVASCRIPT ====== -->
+    <script src="{% static "Manager/js/leader_board.js" %}"></script>
+
+</body>
+</html>

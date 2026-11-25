@@ -1,0 +1,91 @@
+from django.db import models
+from django.conf import settings
+from django.core.validators import MaxValueValidator
+from django.utils import timezone
+from django.core.exceptions import ValidationError
+
+
+class Goal(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed'),
+        ('canceled', 'Canceled'),
+        ('postponed', 'Postponed'),
+    ]
+
+    PRIORITY_CHOICES = [
+        (1, 'Low'),
+        (2, 'Medium'),
+        (3, 'High'),
+        (4, 'Urgent'),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="goals",
+        verbose_name="User"
+    )
+    title = models.CharField(max_length=301, verbose_name="Title")
+    description = models.TextField(null=True, blank=True, verbose_name="Description")
+
+    tag = models.ManyToManyField(
+        'Tag',
+        blank=True,
+        verbose_name="Tags"
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='pending',
+        verbose_name="Status"
+    )
+
+    progress_percentage = models.PositiveSmallIntegerField(default=0,validators=[MaxValueValidator(100)],verbose_name="Progress Percentage")
+
+    start_date = models.DateField(null=True, blank=True, verbose_name="Start Date")
+    due_date = models.DateField(null=True, blank=True, verbose_name="Due Date")
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name="Completion Date")
+
+    priority = models.PositiveSmallIntegerField(choices=PRIORITY_CHOICES,default=2,verbose_name="Priority")
+
+    created_at = models.DateField(auto_now_add=True, verbose_name="Created At")
+    updated_at = models.DateField(auto_now=True, verbose_name="Updated At")
+
+    class Meta:
+        verbose_name = "Goal"
+        verbose_name_plural = "Goals"
+        ordering = ['-priority', 'due_date']
+        indexes = [
+            models.Index(fields=['user', 'status']),
+            models.Index(fields=['due_date']),
+            models.Index(fields=['user', 'is_archived']),
+        ]
+
+    def __str__(self):
+        return self.title
+
+    def is_overdue(self):
+        if self.due_date and self.status != 'completed':
+            return timezone.now().date() > self.due_date
+        return False
+
+    def mark_complete(self):
+        self.status = 'completed'
+        self.progress_percentage = 100
+        self.completed_at = timezone.now()
+        self.save(update_fields=['status', 'progress_percentage', 'completed_at', 'updated_at'])
+
+    def clean(self):
+        if self.start_date and self.due_date and self.due_date < self.start_date:
+            raise ValidationError({'due_date': 'Due date cannot be earlier than the start date.'})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+        
+        
+        
+        

@@ -10,31 +10,31 @@ class CustomPasswordValidator:
     def validate(self, password, user=None):
         errors = []
        
-        # قانون 1: حداقل 8 کاراکتر
+        # Rule 1: at least 8 characters
         if len(password) < 8:
             errors.append(_("Password must be at least 8 characters long."))
        
-        # قانون 2: حداقل یک حرف بزرگ
+        # Rule 2: at least one uppercase letter
         if not re.search(r'[A-Z]', password):
             errors.append(_("Password must contain at least one uppercase letter."))
        
-        # قانون 3: حداقل یک حرف کوچک
+        # Rule 3: at least one lowercase letter
         if not re.search(r'[a-z]', password):
             errors.append(_("Password must contain at least one lowercase letter."))
        
-        # قانون 4: حداقل یک عدد
+        # Rule 4: at least one number
         if not re.search(r'\d', password):
             errors.append(_("Password must contain at least one number."))
        
-        # قانون 5: حداقل یک کاراکتر ویژه
+        # Rule 5: at least one special character
         if not re.search(r'[!@#$%^&*(),.?":{}|<>]', password):
             errors.append(_("Password must contain at least one special character (!@#$%^&* etc.)."))
        
-        # قانون 6: نباید شامل کلمه password باشه
+        # Rule 6: must not contain the word 'password'
         if 'password' in password.lower():
             errors.append(_("Password cannot contain the word 'password'."))
        
-        # قانون 7: نباید شامل ایمیل کاربر باشه
+        # Rule 7: must not contain the user's email
         if user and user.email and user.email.split('@')[0].lower() in password.lower():
             errors.append(_("Password cannot contain your email username."))
        

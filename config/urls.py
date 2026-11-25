@@ -26,7 +26,7 @@ from django.contrib.auth import views as auth_views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path("",include("web.urls")),
-    path("Dashbord/",include("Manager.urls")),
+    path("dashboard/",include("Manager.urls")),
     # path("login/",auth_views.LoginView.as_view(
     #     template_name="registrations/login.html",
     #     redirect_authenticated_user = True), name="login"),

@@ -1,0 +1,259 @@
+/* Task Detail Page Styles */
+.task-detail-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.task-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.task-detail-header h2 {
+    margin-bottom: 0;
+    border-bottom: none;
+}
+
+.header-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-back {
+    text-decoration: none;
+    background: #667eea;
+    color: white;
+    padding: 8px 18px;
+    border-radius: 8px;
+    transition: all 0.3s;
+    display: inline-block;
+}
+
+.btn-back:hover {
+    background: #5a67d8;
+    transform: translateY(-2px);
+}
+
+.task-detail-card {
+    background: white;
+    border-radius: 15px;
+    padding: 30px;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+}
+
+.task-detail-title-section {
+    border-bottom: 2px solid #f0f0f0;
+    padding-bottom: 20px;
+    margin-bottom: 25px;
+}
+
+.task-detail-title-section h1 {
+    color: #333;
+    font-size: 28px;
+    margin-bottom: 15px;
+}
+
+.task-status-badges {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.detail-section {
+    margin-bottom: 30px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.detail-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.detail-section h3 {
+    color: #667eea;
+    font-size: 18px;
+    margin-bottom: 15px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.description-content {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 10px;
+    line-height: 1.8;
+    color: #555;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 15px;
+}
+
+.info-item {
+    display: flex;
+    align-items: baseline;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    transition: all 0.3s;
+}
+
+.info-item:hover {
+    background: #f0f0f0;
+}
+
+.info-label {
+    font-weight: bold;
+    color: #666;
+    min-width: 120px;
+    font-size: 14px;
+}
+
+.info-value {
+    color: #333;
+    font-size: 14px;
+}
+
+.info-value.overdue {
+    color: #f44336;
+    font-weight: bold;
+}
+
+.not-set {
+    color: #999;
+    font-style: italic;
+}
+
+.overdue-badge {
+    background: #f44336;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    margin-right: 8px;
+}
+
+.enabled-badge {
+    color: #4caf50;
+    font-weight: bold;
+}
+
+.disabled-badge {
+    color: #999;
+    font-weight: bold;
+}
+
+.sent-badge {
+    color: #2196f3;
+    font-weight: bold;
+}
+
+.not-sent-badge {
+    color: #ff9800;
+    font-weight: bold;
+}
+
+.tags-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.tag {
+    padding: 5px 15px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+    transition: transform 0.2s;
+}
+
+.tag:hover {
+    transform: scale(1.05);
+}
+
+.action-section {
+    text-align: center;
+    padding-top: 20px;
+}
+
+.btn-complete-large {
+    background: linear-gradient(135deg, #4caf50, #45a049);
+    color: white;
+    border: none;
+    padding: 12px 30px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 2px 10px rgba(76, 175, 80, 0.3);
+}
+
+.btn-complete-large:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+}
+
+.inline-form {
+    display: inline;
+}
+
+/* Status badges for detail page */
+.status-badge.status-completed {
+    background: #4caf50;
+    color: white;
+    padding: 5px 15px;
+    border-radius: 20px;
+    font-size: 14px;
+}
+
+.status-badge.status-pending {
+    background: #ff9800;
+    color: white;
+    padding: 5px 15px;
+    border-radius: 20px;
+    font-size: 14px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .task-detail-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .header-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+    
+    .task-detail-card {
+        padding: 20px;
+    }
+    
+    .info-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .info-item {
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .info-label {
+        min-width: auto;
+    }
+    
+    .task-detail-title-section h1 {
+        font-size: 22px;
+    }
+}

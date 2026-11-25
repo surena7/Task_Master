@@ -1,359 +1,110 @@
 <!DOCTYPE html>
 {% load static %}
-<html lang="fa" dir="rtl">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ثبت‌نام | TaskFlow</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static "Manager/css/style.css" %}">
-    <style>
-        /* تنظیمات اختصاصی صفحات احراز هویت - هماهنگ با استایل اصلی */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Task Master · Sign Up</title>
 
-        body {
-            font-family: 'Inter', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            line-height: 1.5;
-            direction: rtl;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background-image: radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.08) 0%, rgba(0, 0, 0, 0) 60%);
-            padding: 20px;
-        }
+    <link rel="stylesheet" href="{% static "Manager/css/login_signup.css" %}">
 
-        .auth-container {
-            width: 100%;
-            max-width: 540px;
-            margin: 0 auto;
-        }
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
 
-        .auth-card {
-            background: var(--bg-secondary);
-            border-radius: 32px;
-            border: 1px solid var(--border);
-            padding: 40px 32px;
-            backdrop-filter: blur(2px);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-            box-shadow: var(--shadow-lg);
-        }
-
-        .auth-card:hover {
-            transform: translateY(-5px);
-            border-color: var(--accent-purple);
-            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5);
-        }
-
-        .auth-logo {
-            text-align: center;
-            margin-bottom: 24px;
-        }
-
-        .auth-logo-icon {
-            width: 60px;
-            height: 60px;
-            background: var(--gradient-1);
-            color: white;
-            font-size: 32px;
-            font-weight: bold;
-            border-radius: 24px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 16px;
-            box-shadow: var(--shadow-glow);
-        }
-
-        .auth-logo h1 {
-            font-size: 28px;
-            font-weight: 700;
-            background: linear-gradient(135deg, #a78bfa, #f472b6);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-        }
-
-        .auth-title {
-            font-size: 28px;
-            font-weight: 700;
-            margin-bottom: 8px;
-            text-align: center;
-        }
-
-        .auth-subtitle {
-            color: var(--text-secondary);
-            text-align: center;
-            margin-bottom: 28px;
-            font-size: 14px;
-        }
-
-        .input-group-custom {
-            margin-bottom: 24px;
-        }
-
-        .input-group-custom label {
-            display: block;
-            font-size: 13px;
-            font-weight: 500;
-            color: var(--text-secondary);
-            margin-bottom: 8px;
-        }
-
-        .input-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-
-        .input-icon {
-            position: absolute;
-            right: 16px;
-            font-size: 18px;
-            color: var(--text-muted);
-            pointer-events: none;
-            z-index: 2;
-        }
-
-        .input-wrapper input,
-        .input-wrapper select {
-            width: 100%;
-            padding: 14px 45px 14px 16px;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            color: var(--text-primary);
-            font-size: 15px;
-            font-family: inherit;
-            transition: all 0.2s;
-        }
-
-        .input-wrapper input:focus {
-            outline: none;
-            border-color: var(--accent-purple);
-            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
-        }
-
-        .toggle-password {
-            position: absolute;
-            left: 16px;
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            font-size: 18px;
-        }
-
-        .toggle-password:hover {
-            color: var(--accent-purple);
-        }
-
-        .password-strength {
-            margin-top: 12px;
-        }
-
-        .strength-bar {
-            height: 6px;
-            background: var(--border);
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .strength-fill {
-            width: 0%;
-            height: 100%;
-            transition: width 0.3s, background 0.2s;
-        }
-
-        .strength-text {
-            font-size: 11px;
-            margin-top: 6px;
-            color: var(--text-secondary);
-        }
-
-        .auth-btn {
-            width: 100%;
-            padding: 14px;
-            background: var(--gradient-1);
-            border: none;
-            border-radius: 40px;
-            color: white;
-            font-weight: 700;
-            font-size: 16px;
-            cursor: pointer;
-            transition: all 0.3s;
-            margin-top: 16px;
-            margin-bottom: 20px;
-        }
-
-        .auth-btn:hover {
-            transform: scale(1.02);
-            box-shadow: var(--shadow-glow);
-        }
-
-        .auth-footer {
-            text-align: center;
-            font-size: 14px;
-            color: var(--text-secondary);
-        }
-
-        .auth-footer a {
-            color: var(--accent-purple);
-            text-decoration: none;
-            font-weight: 600;
-        }
-
-        .auth-footer a:hover {
-            text-decoration: underline;
-        }
-
-        .alert {
-            padding: 14px 18px;
-            border-radius: 20px;
-            margin-bottom: 24px;
-            font-size: 13px;
-        }
-
-        .alert-danger {
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.4);
-            color: #f87171;
-        }
-
-        .alert-danger ul {
-            margin: 0;
-            padding-right: 20px;
-        }
-
-        .form-text {
-            font-size: 11px;
-            color: var(--text-muted);
-            margin-top: 6px;
-            display: block;
-        }
-
-        @media (max-width: 500px) {
-            .auth-card {
-                padding: 28px 20px;
-            }
-        }
-    </style>
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
 </head>
 <body>
+
+    <!-- Ambient Glow -->
+    <div class="glow-orb glow-orb--1"></div>
+    <div class="glow-orb glow-orb--2"></div>
+
     <div class="auth-container">
-        <div class="auth-card">
-            <div class="auth-logo">
-                <div class="auth-logo-icon">✓</div>
-                <h1>TaskFlow</h1>
-            </div>
-            <h2 class="auth-title">ایجاد حساب کاربری 🚀</h2>
-            <p class="auth-subtitle">همین حالا مدیریت هوشمند کارها را شروع کن</p>
 
-            <form method="POST">
-                {% csrf_token %}
-                
-                {% if form.errors %}
-                <div class="alert alert-danger">
-                    <strong>لطفاً خطاهای زیر را برطرف کنید:</strong>
-                    <ul>
-                        {% for field in form %}
-                            {% for error in field.errors %}
-                                <li>{{ error }}</li>
-                            {% endfor %}
-                        {% endfor %}
-                        {% for error in form.non_field_errors %}
-                            <li>{{ error }}</li>
-                        {% endfor %}
-                    </ul>
-                </div>
-                {% endif %}
-
-                <div class="input-group-custom">
-                    <label>آدرس ایمیل</label>
-                    <div class="input-wrapper">
-                        <span class="input-icon">📧</span>
-                        {{ form.email }}
-                    </div>
-                </div>
-
-                <div class="input-group-custom">
-                    <label>رمز عبور</label>
-                    <div class="input-wrapper">
-                        <span class="input-icon">🔒</span>
-                        {{ form.password1 }}
-                        <button type="button" class="toggle-password" onclick="togglePassword('id_password1')">👁️</button>
-                    </div>
-                    {% if form.password1.help_text %}
-                        <small class="form-text">{{ form.password1.help_text|safe }}</small>
-                    {% endif %}
-                    <div class="password-strength">
-                        <div class="strength-bar">
-                            <div class="strength-fill" id="strengthFill"></div>
-                        </div>
-                        <div class="strength-text" id="strengthText">قدرت رمز: ضعیف</div>
-                    </div>
-                </div>
-
-                <div class="input-group-custom">
-                    <label>تکرار رمز عبور</label>
-                    <div class="input-wrapper">
-                        <span class="input-icon">🔒</span>
-                        {{ form.password2 }}
-                        <button type="button" class="toggle-password" onclick="togglePassword('id_password2')">👁️</button>
-                    </div>
-                </div>
-
-                <button type="submit" class="auth-btn">ثبت‌نام و شروع کن</button>
-                <div class="auth-footer">
-                    قبلاً حساب داری؟ <a href="{% url 'Manager:login' %}">وارد شوید</a>
-                </div>
-            </form>
+        <!-- Header -->
+        <div class="auth-header">
+            <a href="#" class="logo">
+                <i class="fas fa-tasks"></i>
+                <span>TaskMaster</span>
+            </a>
+            <p class="subtitle">Organize, prioritize, achieve.</p>
         </div>
+
+        <!-- Tabs (login tab disabled) -->
+        <div class="auth-tabs" role="tablist">
+            <button class="active" data-tab="signup" role="tab" aria-selected="true">Join now — organize, prioritize, succeed</button>
+        </div>
+
+        <!-- ====== Sign-up form ====== -->
+        <form class="auth-form active" id="signupForm" method="post" action="#">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="signupEmail">Email Address</label>
+                <div class="input-wrap">
+                    <i class="fas fa-envelope"></i>
+                    {{form.email}}
+                </div>
+                <div class="error-message" id="signupEmailError">Please enter a valid email.</div>
+            </div>
+
+               <div class="form-group">
+                    <label for="id_password1">Password</label>
+                    <div class="input-wrap">
+                        <i class="fas fa-lock"></i>
+                        {{ form.password1 }}
+                        <button type="button" class="toggle-password" aria-label="Toggle password visibility">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+
+
+                    <!-- Password requirements checklist -->
+                    <div class="password-requirements" id="passwordRequirements">
+                        <div class="requirements-title">
+                            <i class="fas fa-shield-alt"></i> Your password must contain:
+                        </div>
+                        <ul>
+                            <li data-rule="minLength"><i class="fas fa-circle"></i> At least 8 characters</li>
+                            <li data-rule="hasUpper"><i class="fas fa-circle"></i> One uppercase letter (A–Z)</li>
+                            <li data-rule="hasLower"><i class="fas fa-circle"></i> One lowercase letter (a–z)</li>
+                            <li data-rule="hasNumber"><i class="fas fa-circle"></i> One number (0–9)</li>
+                            <li data-rule="hasSpecial"><i class="fas fa-circle"></i> One special character (!@#$%^&*)</li>
+                            <li data-rule="noPasswordWord"><i class="fas fa-circle"></i> Not contain the word "password"</li>
+                            <li data-rule="noEmailUsername"><i class="fas fa-circle"></i> Not contain your email username</li>
+                        </ul>
+                    </div>
+
+                    <div class="error-message" id="signupPassword1Error">Password must be at least 8 characters.</div>
+                </div>
+
+            <div class="form-group">
+                <label for="signupPassword2">Confirm Password</label>
+                <div class="input-wrap">
+                    <i class="fas fa-check-circle"></i>
+                    {{form.password2}}
+                    <button type="button" class="toggle-password" aria-label="Toggle password visibility">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+                <div class="error-message" id="signupPassword2Error">Passwords do not match.</div>
+            </div>
+
+            <button type="submit" class="btn-submit">
+                <i class="fas fa-user-plus"></i> Create Account
+            </button>
+
+            <div class="auth-footer">
+                Already have an account? <a href="{% url "Manager:login" %}">Log In</a>
+            </div>
+        </form>
+
     </div>
 
-    <script>
-        function togglePassword(fieldId) {
-            const field = document.getElementById(fieldId);
-            if (field) {
-                field.type = field.type === "password" ? "text" : "password";
-            }
-        }
+    <script src="{% static "Manager/js/signup.js" %}"></script>
 
-        // قدرت رمز عبور
-        const passwordInput = document.getElementById('id_password1');
-        if (passwordInput) {
-            passwordInput.addEventListener('input', function() {
-                const val = this.value;
-                let strength = 0;
-                if (val.length >= 8) strength++;
-                if (/[A-Z]/.test(val)) strength++;
-                if (/[a-z]/.test(val)) strength++;
-                if (/[0-9]/.test(val)) strength++;
-                if (/[^A-Za-z0-9]/.test(val)) strength++;
-                const percent = (strength / 5) * 100;
-                const fillEl = document.getElementById('strengthFill');
-                const textEl = document.getElementById('strengthText');
-                fillEl.style.width = percent + '%';
-                if (percent < 40) {
-                    fillEl.style.backgroundColor = '#ef4444';
-                    textEl.innerText = 'قدرت رمز: ضعیف';
-                } else if (percent < 70) {
-                    fillEl.style.backgroundColor = '#f59e0b';
-                    textEl.innerText = 'قدرت رمز: متوسط';
-                } else {
-                    fillEl.style.backgroundColor = '#10b981';
-                    textEl.innerText = 'قدرت رمز: قوی';
-                }
-            });
-        }
-    </script>
 </body>
 </html>

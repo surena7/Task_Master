@@ -1,0 +1,396 @@
+/* ——— RESET & BASE ——— */
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --bg-primary: #0b0e1a;
+    --bg-secondary: #11162b;
+    --bg-glass: rgba(255, 255, 255, 0.05);
+    --border-glass: rgba(255, 255, 255, 0.08);
+    --border-active: rgba(124, 109, 240, 0.3);
+    --text-primary: #f0f3ff;
+    --text-secondary: #a8b3d9;
+    --text-muted: #6b7aa3;
+    --accent-1: #7c6df0;
+    --accent-2: #a78bfa;
+    --accent-3: #6ee7b7;
+    --accent-gradient: linear-gradient(135deg, #7c6df0, #a78bfa, #6ee7b7);
+    --danger: #f87171;
+    --danger-bg: rgba(248, 113, 113, 0.08);
+    --danger-border: rgba(248, 113, 113, 0.15);
+    --shadow-glow: 0 8px 40px rgba(124, 109, 240, 0.25);
+    --shadow-modal: 0 30px 80px rgba(0, 0, 0, 0.7);
+    --radius-lg: 24px;
+    --radius-md: 16px;
+    --radius-sm: 10px;
+    --transition: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    --font: 'Inter', sans-serif;
+}
+
+body {
+    font-family: var(--font);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 32px 24px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* ——— AMBIENT GLOW ——— */
+.glow-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.15;
+}
+.glow-orb--1 {
+    width: 500px;
+    height: 500px;
+    background: #7c6df0;
+    top: -200px;
+    right: -150px;
+}
+.glow-orb--2 {
+    width: 400px;
+    height: 400px;
+    background: #6ee7b7;
+    bottom: -100px;
+    left: -100px;
+}
+/* ——— extra danger glow ——— */
+.glow-orb--3 {
+    width: 300px;
+    height: 300px;
+    background: #f87171;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 0.06;
+    filter: blur(100px);
+}
+
+/* ——— CONTAINER ——— */
+.delete-container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 580px;
+    margin: 0 auto;
+}
+
+/* ——— HEADER ——— */
+.delete-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.delete-header .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-weight: 500;
+    transition: var(--transition);
+    font-size: 0.95rem;
+    padding: 6px 14px;
+    border-radius: 40px;
+    border: 1px solid var(--border-glass);
+    background: var(--bg-glass);
+    backdrop-filter: blur(4px);
+}
+.delete-header .back-link:hover {
+    color: var(--text-primary);
+    border-color: var(--accent-1);
+    transform: translateX(-4px);
+}
+.delete-header .type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 20px;
+    border-radius: 60px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    background: var(--danger-bg);
+    color: var(--danger);
+    border: 1px solid var(--danger-border);
+}
+
+/* ——— MAIN CARD ——— */
+.delete-card {
+    background: var(--bg-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-lg);
+    padding: 36px 40px 32px;
+    box-shadow: var(--shadow-modal);
+    animation: slideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: var(--transition);
+    text-align: center;
+}
+.delete-card:hover {
+    border-color: var(--border-active);
+}
+
+@keyframes slideUp {
+    0% {
+        opacity: 0;
+        transform: translateY(30px) scale(0.96);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ——— ICON ——— */
+.delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: var(--danger-bg);
+    border: 2px solid var(--danger-border);
+    margin-bottom: 20px;
+    font-size: 2.4rem;
+    color: var(--danger);
+    transition: var(--transition);
+}
+.delete-icon i {
+    filter: drop-shadow(0 4px 20px rgba(248, 113, 113, 0.2));
+}
+.delete-card:hover .delete-icon {
+    transform: scale(1.05);
+    border-color: var(--danger);
+}
+
+/* ——— CONTENT ——— */
+.delete-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+.delete-sub {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    margin-bottom: 4px;
+}
+.delete-warning {
+    color: var(--danger);
+    font-size: 0.9rem;
+    background: var(--danger-bg);
+    padding: 10px 18px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--danger-border);
+    display: inline-block;
+    margin: 8px 0 18px;
+    font-weight: 500;
+}
+.delete-warning i {
+    margin-right: 8px;
+}
+
+/* ——— ITEM DETAILS ——— */
+.item-details {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: var(--radius-md);
+    padding: 20px 24px;
+    margin: 16px 0 24px;
+    border: 1px solid var(--border-glass);
+    text-align: left;
+}
+.item-details .detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    font-size: 0.9rem;
+}
+.item-details .detail-row:last-child {
+    border-bottom: none;
+}
+.item-details .detail-label {
+    color: var(--text-muted);
+    font-weight: 500;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.4px;
+}
+.item-details .detail-value {
+    color: var(--text-primary);
+    font-weight: 500;
+    text-align: right;
+    max-width: 60%;
+    word-break: break-word;
+}
+.item-details .detail-value .tag-chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 30px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    margin: 1px 2px;
+    background: rgba(124, 109, 240, 0.1);
+    color: var(--accent-2);
+    border: 1px solid rgba(124, 109, 240, 0.1);
+}
+.item-details .detail-value .tag-chip .color-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+.item-details .detail-value .status-badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 12px;
+    border-radius: 30px;
+    background: rgba(124, 109, 240, 0.12);
+    color: var(--accent-2);
+}
+.item-details .detail-value .status-badge.done {
+    background: rgba(110, 231, 183, 0.12);
+    color: var(--accent-3);
+}
+.item-details .detail-value .status-badge.danger {
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+.item-details .detail-value .priority-icon {
+    margin-right: 2px;
+}
+
+.item-title-highlight {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    padding: 8px 0 4px;
+    text-align: center;
+    border-bottom: 1px solid var(--border-glass);
+    margin-bottom: 12px;
+}
+.item-title-highlight i {
+    color: var(--accent-2);
+    margin-right: 8px;
+}
+
+/* ——— ACTIONS ——— */
+.delete-actions {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+.delete-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 32px;
+    border: none;
+    border-radius: 60px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: var(--transition);
+    text-decoration: none;
+    font-family: var(--font);
+}
+.delete-actions .btn:hover {
+    transform: translateY(-3px);
+}
+.delete-actions .btn-cancel {
+    background: var(--bg-glass);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(4px);
+}
+.delete-actions .btn-cancel:hover {
+    color: var(--text-primary);
+    border-color: var(--accent-1);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+}
+.delete-actions .btn-danger {
+    background: var(--danger);
+    color: #0b0e1a;
+    box-shadow: 0 8px 30px rgba(248, 113, 113, 0.25);
+}
+.delete-actions .btn-danger:hover {
+    box-shadow: 0 12px 50px rgba(248, 113, 113, 0.35);
+    transform: translateY(-3px) scale(1.02);
+}
+.delete-actions .btn-danger i {
+    font-size: 1rem;
+}
+
+/* ——— RESPONSIVE ——— */
+@media (max-width: 540px) {
+    .delete-card {
+        padding: 24px 18px 24px;
+    }
+    .delete-title {
+        font-size: 1.3rem;
+    }
+    .delete-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+    .delete-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .delete-actions .btn {
+        justify-content: center;
+    }
+    .item-details {
+        padding: 14px 16px;
+    }
+    .item-details .detail-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        padding: 8px 0;
+    }
+    .item-details .detail-value {
+        text-align: left;
+        max-width: 100%;
+    }
+    .delete-icon {
+        width: 60px;
+        height: 60px;
+        font-size: 1.8rem;
+    }
+}
+
+/* ——— SCROLLBAR ——— */
+::-webkit-scrollbar {
+    width: 5px;
+}
+::-webkit-scrollbar-track {
+    background: var(--bg-primary);
+}
+::-webkit-scrollbar-thumb {
+    background: var(--accent-1);
+    border-radius: 10px;
+}

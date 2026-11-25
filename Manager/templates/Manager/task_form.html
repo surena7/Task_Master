@@ -1,7 +1,7 @@
 <div class="modal-overlay" id="taskModal">
         <div class="modal">
             <div class="modal-header">
-                <h3 id="modalTitle">تسک جدید</h3>
+                <h3 id="modalTitle">New Task</h3>
                 <button class="modal-close" id="closeModalBtn">&times;</button>
             </div>
             <form id="taskForm" method="POST">
@@ -9,60 +9,60 @@
                 <input type="hidden" id="taskId" value="">
                 
                 <div class="form-group">
-                    <label>عنوان تسک *</label>
+                    <label>Task Title *</label>
                     {{form.title}}
                 </div>
 
                 <div class="form-group">
-                    <label>توضیحات</label>
+                    <label>Description</label>
                     {{form.description}}
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label>اولویت</label>
+                        <label>Priority</label>
                         {{form.priority}}
                     </div>
 
                     <div class="form-group">
-                        <label>تاریخ سررسید</label>
+                        <label>Due Date</label>
                        {{form.due_date}}
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label>تاریخ شروع</label>
+                        <label>Start Date</label>
                         {{form.start_date}}
                     </div>
                     <div class="form-group">
-                        <label>تگ‌ها</label>
+                        <label>Tags</label>
                         {{form.tags}}
-                        <small>Ctrl/Cmd + کلیک برای انتخاب چندتایی</small>
+                        <small>Ctrl/Cmd + click to select multiple</small>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label class="checkbox-wrapper">
                         <input type="checkbox" id="taskReminderEnabled">
-                        <span>فعال کردن یادآور</span>
+                        <span>Enable reminder</span>
                     </label>
                 </div>
 
                 <div class="form-row" id="reminderFields" style="display: none;">
                     <div class="form-group">
-                        <label>نوع یادآور</label>
-                        {{form.remider_type}}
+                        <label>Reminder Type</label>
+                        {{form.reminder_type}}
                     </div>
                     <div class="form-group" id="customReminderDateGroup" style="display: none;">
-                        <label>تاریخ یادآور</label>
-                        {{form.remider_date}}
+                        <label>Reminder Date</label>
+                        {{form.reminder_date}}
                     </div>
                 </div>
 
                 <div class="form-buttons">
-                    <button type="submit" class="btn-submit">💾 ذخیره تسک</button>
-                    <a href="{% url "Manager:dashbord" %}" class="btn-secondary" id="cancelModalBtn">انصراف</a>
+                    <button type="submit" class="btn-submit">💾 Save Task</button>
+                    <a href="{% url "Manager:dashboard" %}" class="btn-secondary" id="cancelModalBtn">Cancel</a>
                 </div>
             </form>
         </div>

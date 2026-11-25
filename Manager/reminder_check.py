@@ -2,7 +2,7 @@ from Manager.models import Task
 from django.utils import timezone
 
 
-# می خواهیم تمام تسک هایی که نیاز به یاداوری دارند را پیدا کنیم
+# Find every task that needs a reminder
 
 def check_and_send_reminders() :
     tasks = Task.objects.filter(finished = False , reminder_enabled = True , reminder_sent = False)
@@ -26,7 +26,7 @@ def send_reminder_to_user(task) :
     """)
      
      
- # مثال ارسال ایمیل ساده:
+ # Example of sending a simple email:
     # from django.core.mail import send_mail
     # send_mail(
     #     f'Reminder: {task.title}',
