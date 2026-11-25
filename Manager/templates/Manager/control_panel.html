@@ -1,0 +1,143 @@
+{% extends "Manager/admin_base.html" %}
+
+{% block title %}Task Master · Control Panel{% endblock %}
+
+{% block extra_css %}
+        .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+        .shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 24px; }
+        .shortcut {
+            display: flex; gap: 12px; align-items: center; padding: 16px; text-decoration: none; color: var(--text-primary);
+            background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-md);
+            transition: border-color .2s, background .2s;
+        }
+        .shortcut:hover { border-color: var(--accent-1); background: var(--bg-hover); }
+        .shortcut i { font-size: 1.2rem; color: var(--accent-2); width: 24px; text-align: center; }
+        .shortcut small { display: block; color: var(--text-muted); font-size: .75rem; margin-top: 2px; }
+        .people { list-style: none; }
+        .people li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border-glass); font-size: .85rem; }
+        .people li:last-child { border-bottom: none; }
+        .people .who { flex: 1; min-width: 0; }
+        .people .who a { text-decoration: none; font-weight: 600; color: var(--text-primary); }
+        .people .who small { display: block; color: var(--text-muted); font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ann { padding: 10px 0; border-bottom: 1px solid var(--border-glass); font-size: .85rem; }
+        .ann:last-child { border-bottom: none; }
+        .ann .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 6px; }
+        .ann.off .text { opacity: .5; text-decoration: line-through; }
+        .empty { color: var(--text-muted); font-size: .85rem; padding: 6px 0; }
+        .search-row { display: flex; gap: 8px; margin-bottom: 24px; }
+        .search-row .field { flex: 1; }
+{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+        <div>
+            <h1><i class="fas fa-tools"></i> Control Panel <span class="admin-badge">Superusers only</span></h1>
+            <div class="sub">Manage users, roles, points and site announcements. Every change is recorded in the activity log.</div>
+        </div>
+    </div>
+
+    <!-- Quick user search -> admin leaderboard -->
+    <form method="get" action="{% url 'Manager:admin_leaderboard' %}" class="search-row">
+        <input class="field" type="search" name="q" placeholder="Find a user by username or email, then open them to manage…" aria-label="Find a user" />
+        <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Find</button>
+    </form>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat"><div class="label">Users</div><div class="value">{{ total_users }}</div><div class="hint">{{ new_this_week }} joined this week</div></div>
+        <div class="stat"><div class="label">Active</div><div class="value" style="color:var(--accent-3);">{{ active_users }}</div><div class="hint">{{ active_today }} active today</div></div>
+        <div class="stat"><div class="label">Banned</div><div class="value" {% if banned_count %}style="color:var(--danger);"{% endif %}>{{ banned_count }}</div><div class="hint">can't log in</div></div>
+        <div class="stat"><div class="label">Team</div><div class="value">{{ superuser_count }}</div><div class="hint">superuser{{ superuser_count|pluralize }} · {{ staff_count }} staff</div></div>
+    </div>
+
+    <!-- Shortcuts -->
+    <div class="shortcut-grid">
+        <a class="shortcut" href="{% url 'Manager:admin_leaderboard' %}"><i class="fas fa-user-shield"></i><span>Manage users<small>All users, ranks and stats</small></span></a>
+        <a class="shortcut" href="{% url 'Manager:admin_leaderboard' %}?status=inactive"><i class="fas fa-ban"></i><span>Banned users<small>{{ banned_count }} account{{ banned_count|pluralize }}</small></span></a>
+        <a class="shortcut" href="{% url 'Manager:admin_log' %}"><i class="fas fa-history"></i><span>Activity log<small>Everything admins changed</small></span></a>
+        <a class="shortcut" href="{% url 'admin:index' %}"><i class="fas fa-cog"></i><span>Django admin<small>Passwords, raw data</small></span></a>
+    </div>
+
+    <div class="panel-grid">
+        <!-- Announcements -->
+        <div class="card">
+            <h3><i class="fas fa-bullhorn"></i> Announcements</h3>
+            <form method="post" action="{% url 'Manager:announcement_create' %}" class="inline-form" style="margin-bottom:12px;">
+                {% csrf_token %}
+                <input class="field" type="text" name="message" maxlength="300" required placeholder="Message shown at the top of every dashboard" />
+                <select class="select" name="level" aria-label="Announcement type">
+                    {% for value, label in announcement_form.fields.level.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Post</button>
+            </form>
+            {% for ann in announcements %}
+                <div class="ann {% if not ann.is_active %}off{% endif %}">
+                    <div class="text">
+                        <span class="pill {% if ann.level == 'warning' %}off{% elif ann.level == 'success' %}ok{% else %}muted{% endif %}">{{ ann.get_level_display }}</span>
+                        {{ ann.message }}
+                    </div>
+                    <div class="row">
+                        <span class="muted" style="font-size:.72rem;">{% if ann.is_active %}Showing{% else %}Hidden{% endif %} · {{ ann.created_at|date:"M d, Y" }}{% if ann.created_by %} · by {{ ann.created_by.username }}{% endif %}</span>
+                        <span style="display:flex;gap:6px;">
+                            <form method="post" action="{% url 'Manager:announcement_toggle' ann.pk %}">{% csrf_token %}
+                                <button class="btn" type="submit" style="padding:5px 10px;font-size:.75rem;">{% if ann.is_active %}<i class="fas fa-eye-slash"></i> Hide{% else %}<i class="fas fa-eye"></i> Show{% endif %}</button>
+                            </form>
+                            <form method="post" action="{% url 'Manager:announcement_delete' ann.pk %}" onsubmit="return confirm('Delete this announcement?');">{% csrf_token %}
+                                <button class="btn btn-danger" type="submit" style="padding:5px 10px;font-size:.75rem;"><i class="fas fa-trash-alt"></i></button>
+                            </form>
+                        </span>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="empty">No announcements yet.</div>
+            {% endfor %}
+        </div>
+
+        <!-- Recent activity -->
+        <div class="card">
+            <h3 style="justify-content:space-between;"><span><i class="fas fa-history"></i> Recent admin activity</span>
+                <a href="{% url 'Manager:admin_log' %}" style="font-size:.78rem;font-weight:500;text-decoration:none;">View all</a></h3>
+            {% if recent_actions %}
+                <ul class="log">{% for a in recent_actions %}{% include "Manager/_admin_log_item.html" %}{% endfor %}</ul>
+            {% else %}
+                <div class="empty">Nothing yet. Actions like bans, role changes and point changes will show here.</div>
+            {% endif %}
+        </div>
+
+        <!-- Team -->
+        <div class="card">
+            <h3><i class="fas fa-users-cog"></i> Team (staff &amp; superusers)</h3>
+            <ul class="people">
+                {% for m in team %}
+                <li>
+                    <span class="avatar">{{ m.username|slice:":2"|upper }}</span>
+                    <span class="who"><a href="{% url 'Manager:admin_user_detail' m.pk %}">{{ m.username }}</a>{% if m.pk == request.user.pk %} <span class="pill muted">You</span>{% endif %}<small>{{ m.email }}</small></span>
+                    <span class="pill {% if m.is_superuser %}admin{% else %}staff{% endif %}">{{ m.get_role_display }}</span>
+                </li>
+                {% empty %}
+                <li class="empty">No staff yet.</li>
+                {% endfor %}
+            </ul>
+            <div class="help">Change someone's role from their user page.</div>
+        </div>
+
+        <!-- Banned users -->
+        <div class="card">
+            <h3><i class="fas fa-ban"></i> Banned users</h3>
+            <ul class="people">
+                {% for m in banned_users %}
+                <li>
+                    <span class="avatar">{{ m.username|slice:":2"|upper }}</span>
+                    <span class="who"><a href="{% url 'Manager:admin_user_detail' m.pk %}">{{ m.username }}</a>
+                        <small>{% if m.ban_reason %}{{ m.ban_reason }}{% else %}No reason given{% endif %}{% if m.banned_at %} · {{ m.banned_at|date:"M d, Y" }}{% endif %}</small></span>
+                    <form method="post" action="{% url 'Manager:admin_user_action' m.pk 'unban' %}">{% csrf_token %}
+                        <button type="submit" class="btn btn-success" style="padding:5px 10px;font-size:.75rem;"><i class="fas fa-unlock"></i> Unban</button>
+                    </form>
+                </li>
+                {% empty %}
+                <li class="empty">Nobody is banned.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+{% endblock %}

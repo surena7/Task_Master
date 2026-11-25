@@ -1,4 +1,6 @@
-"""Admin leaderboard: lets superusers see every user, their rank and their activity."""
+"""Admin leaderboard: lets superusers see every user, their rank and their activity.
+
+The actions that change users live in control_panel.py."""
 from datetime import timedelta
 
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
@@ -7,7 +9,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.views.generic import DetailView, ListView
 
-from .models import CustomUser, Goal, RecurringTasks, Task
+from .models import AdminAction, CustomUser, Goal, RecurringTasks, Task
 
 # Same order as the public leaderboard: points, then who joined first.
 LEADERBOARD_ORDER = ("-scores", "date_joined", "id")
@@ -52,7 +54,7 @@ class AdminLeaderBoardView(SuperuserRequiredMixin, ListView):
     STATUSES = {
         "all": "All users",
         "active": "Active",
-        "inactive": "Inactive",
+        "inactive": "Banned / inactive",
         "admins": "Superusers",
         "today": "Active today",
     }
@@ -148,5 +150,9 @@ class AdminUserDetailView(SuperuserRequiredMixin, DetailView):
             "goal_count": Goal.objects.filter(user=member).count(),
             "recurring": RecurringTasks.objects.filter(user=member),
             "now": now,
+            # Control panel
+            "role_choices": CustomUser.ROLE_CHOICES,
+            "is_self": member.pk == self.request.user.pk,
+            "member_log": AdminAction.objects.filter(target=member).select_related("admin")[:10],
         })
         return context

@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import CustomUser, Goal, RecurringTasks, Task
+from .models import AdminAction, Announcement, CustomUser, Goal, RecurringTasks, Task
 
 # Tests create many users; a fast hasher keeps the suite quick (tests only).
 FAST_HASHER = override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -306,3 +306,317 @@ class AdminLeaderBoardTests(TestCase):
         self.assertContains(resp, "Write report")
         self.assertContains(resp, "Learn Django")
         self.assertContains(resp, member.email)
+
+
+@FAST_HASHER
+class ControlPanelTests(TestCase):
+    """Superuser control panel: ban, roles, points, delete, announcements, log."""
+
+    PASSWORD = "Xy!12345abc"
+
+    def setUp(self):
+        self.admin = CustomUser.objects.create_superuser(email="boss@example.test", password=self.PASSWORD)
+        self.member = CustomUser.objects.create_user(email="member@example.test", password=self.PASSWORD, scores=40)
+        self.client.force_login(self.admin)
+
+    def act(self, user, action, **data):
+        return self.client.post(reverse("Manager:admin_user_action", args=[user.pk, action]), data)
+
+    def test_pages_and_actions_are_superuser_only(self):
+        other = CustomUser.objects.create_user(email="other@example.test", password=self.PASSWORD)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("Manager:control_panel")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("Manager:admin_log")).status_code, 403)
+        self.assertEqual(self.act(self.member, "ban").status_code, 403)
+        self.member.refresh_from_db()
+        self.assertTrue(self.member.is_active)
+
+    def test_actions_need_post(self):
+        url = reverse("Manager:admin_user_action", args=[self.member.pk, "ban"])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.act(self.member, "nonsense").status_code, 404)
+
+    def test_pages_load(self):
+        for name in ["control_panel", "admin_log", "dashboard"]:
+            self.assertEqual(self.client.get(reverse(f"Manager:{name}")).status_code, 200, name)
+        self.assertContains(self.client.get(reverse("Manager:dashboard")), reverse("Manager:control_panel"))
+        self.assertEqual(self.client.get(reverse("Manager:admin_user_detail", args=[self.member.pk])).status_code, 200)
+
+    def test_ban_logs_out_blocks_login_and_shows_reason(self):
+        member_client = self.client_class()
+        member_client.force_login(self.member)
+        self.act(self.member, "ban", reason="Spamming")
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.is_active)
+        self.assertTrue(self.member.is_banned)
+        self.assertEqual(self.member.ban_reason, "Spamming")
+        # Their existing session is gone.
+        self.assertEqual(member_client.get(reverse("Manager:dashboard")).status_code, 302)
+        # Login shows the reason, but only with the right password.
+        resp = self.client_class().post(reverse("Manager:login"), {"username": "member@example.test", "password": self.PASSWORD})
+        self.assertContains(resp, "suspended")
+        self.assertContains(resp, "Spamming")
+        resp = self.client_class().post(reverse("Manager:login"), {"username": "member@example.test", "password": "wrong"})
+        self.assertNotContains(resp, "suspended")
+        self.assertContains(resp, "Invalid email or password.")
+        self.assertTrue(AdminAction.objects.filter(action="ban", target=self.member, details="Spamming").exists())
+
+    def test_unban(self):
+        self.act(self.member, "ban")
+        self.act(self.member, "unban")
+        self.member.refresh_from_db()
+        self.assertTrue(self.member.is_active)
+        self.assertIsNone(self.member.banned_at)
+        resp = self.client_class().post(reverse("Manager:login"), {"username": "member@example.test", "password": self.PASSWORD})
+        self.assertRedirects(resp, reverse("Manager:dashboard"), fetch_redirect_response=False)
+
+    def test_change_role(self):
+        self.act(self.member, "role", role="staff")
+        self.member.refresh_from_db()
+        self.assertEqual((self.member.is_staff, self.member.is_superuser), (True, False))
+        self.act(self.member, "role", role="superuser")
+        self.member.refresh_from_db()
+        self.assertEqual((self.member.is_staff, self.member.is_superuser), (True, True))
+        self.act(self.member, "role", role="member")
+        self.member.refresh_from_db()
+        self.assertEqual((self.member.is_staff, self.member.is_superuser), (False, False))
+        self.assertEqual(AdminAction.objects.filter(action="role").count(), 3)
+
+    def test_points_add_remove_reset(self):
+        self.act(self.member, "score", operation="add", amount=25, reason="Bug report")
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.scores, 65)
+        self.act(self.member, "score", operation="remove", amount=100)  # never below 0
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.scores, 0)
+        self.act(self.member, "score", operation="add", amount=10)
+        self.act(self.member, "score", operation="reset")
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.scores, 0)
+        log = AdminAction.objects.filter(target=self.member).order_by("created_at", "id")
+        self.assertEqual(log[0].details, "40 → 65 (+25) · Bug report")
+        self.assertEqual(log[1].details, "65 → 0 (-65)")
+        # A missing amount is rejected.
+        self.act(self.member, "score", operation="add")
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.scores, 0)
+
+    def test_allow_username_change(self):
+        self.member.can_change_username = False
+        self.member.save()
+        self.act(self.member, "username")
+        self.member.refresh_from_db()
+        self.assertTrue(self.member.can_change_username)
+
+    def test_delete_needs_matching_email(self):
+        Task.objects.create(user=self.member, title="T", due_date=timezone.now())
+        self.act(self.member, "delete", confirm_email="wrong@example.test")
+        self.assertTrue(CustomUser.objects.filter(pk=self.member.pk).exists())
+        resp = self.act(self.member, "delete", confirm_email="MEMBER@example.test")
+        self.assertRedirects(resp, reverse("Manager:admin_leaderboard"))
+        self.assertFalse(CustomUser.objects.filter(pk=self.member.pk).exists())
+        self.assertFalse(Task.objects.exists())
+        entry = AdminAction.objects.get(action="delete")
+        self.assertIsNone(entry.target)
+        self.assertEqual(entry.target_label, "member@example.test")
+
+    def test_cannot_lock_yourself_out(self):
+        for action, data in [("ban", {}), ("role", {"role": "member"}), ("delete", {"confirm_email": self.admin.email})]:
+            self.act(self.admin, action, **data)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active and self.admin.is_superuser)
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_last_superuser_is_protected(self):
+        from .control_panel import is_last_superuser
+        other = CustomUser.objects.create_superuser(email="boss2@example.test", password=self.PASSWORD)
+        self.assertFalse(is_last_superuser(other))
+        self.act(other, "ban")  # allowed: boss is still an active superuser
+        other.refresh_from_db()
+        self.assertFalse(other.is_active)
+        self.assertTrue(is_last_superuser(self.admin))
+
+    def test_announcements(self):
+        self.client.post(reverse("Manager:announcement_create"), {"message": "Maintenance tonight", "level": "warning"})
+        ann = Announcement.objects.get()
+        member_client = self.client_class()
+        member_client.force_login(self.member)
+        self.assertContains(member_client.get(reverse("Manager:dashboard")), "Maintenance tonight")
+        self.client.post(reverse("Manager:announcement_toggle", args=[ann.pk]))
+        self.assertNotContains(member_client.get(reverse("Manager:dashboard")), "Maintenance tonight")
+        self.client.post(reverse("Manager:announcement_delete", args=[ann.pk]))
+        self.assertFalse(Announcement.objects.exists())
+        self.assertEqual(AdminAction.objects.filter(action="announce").count(), 3)
+
+    def test_log_page_filters(self):
+        self.act(self.member, "score", operation="add", amount=5)
+        self.act(self.member, "ban")
+        resp = self.client.get(reverse("Manager:admin_log"), {"action": "ban"})
+        self.assertEqual([a.action for a in resp.context["actions"]], ["ban"])
+
+
+@FAST_HASHER
+class AdminPasswordChangeTests(TestCase):
+    """Superusers can set another user's password from the control panel."""
+
+    OLD = "Xy!12345abc"
+    NEW = "NewPass!789xyz"
+
+    def setUp(self):
+        self.admin = CustomUser.objects.create_superuser(email="boss@example.test", password=self.OLD)
+        self.member = CustomUser.objects.create_user(email="member@example.test", password=self.OLD)
+        self.client.force_login(self.admin)
+
+    def set_password(self, user, p1, p2=None):
+        data = {"new_password1": p1, "new_password2": p2 or p1}
+        return self.client.post(reverse("Manager:admin_user_action", args=[user.pk, "password"]), data)
+
+    def test_changes_password_and_logs_out_everywhere(self):
+        member_client = self.client_class()
+        member_client.force_login(self.member)
+        self.set_password(self.member, self.NEW)
+        self.member.refresh_from_db()
+        self.assertTrue(self.member.check_password(self.NEW))
+        self.assertFalse(self.member.check_password(self.OLD))
+        self.assertEqual(member_client.get(reverse("Manager:dashboard")).status_code, 302)
+        entry = AdminAction.objects.get(action="password")
+        self.assertEqual(entry.target, self.member)
+        self.assertNotIn(self.NEW, entry.details)  # the password is never logged
+
+    def test_rejects_mismatch_and_weak_passwords(self):
+        self.set_password(self.member, self.NEW, "Different!789xyz")
+        self.set_password(self.member, "weak")
+        self.member.refresh_from_db()
+        self.assertTrue(self.member.check_password(self.OLD))
+        self.assertFalse(AdminAction.objects.filter(action="password").exists())
+
+    def test_changing_own_password_keeps_admin_logged_in(self):
+        self.set_password(self.admin, self.NEW)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.check_password(self.NEW))
+        self.assertEqual(self.client.get(reverse("Manager:control_panel")).status_code, 200)
+
+    def test_only_superusers(self):
+        self.client.force_login(self.member)
+        other = CustomUser.objects.create_user(email="other@example.test", password=self.OLD)
+        self.assertEqual(self.set_password(other, self.NEW).status_code, 403)
+        other.refresh_from_db()
+        self.assertTrue(other.check_password(self.OLD))
+
+    def test_new_password_works_at_login(self):
+        self.set_password(self.member, self.NEW)
+        resp = self.client_class().post(reverse("Manager:login"), {"username": "member@example.test", "password": self.NEW})
+        self.assertRedirects(resp, reverse("Manager:dashboard"), fetch_redirect_response=False)
+
+
+@FAST_HASHER
+class ProfileTests(TestCase):
+    """The user's own profile page: info, stats and self-service editing."""
+
+    PASSWORD = "Xy!12345abc"
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="me@example.test", password=self.PASSWORD, scores=30)
+        self.other = CustomUser.objects.create_user(email="taken@example.test", password=self.PASSWORD, scores=50)
+        self.url = reverse("Manager:profile")
+        self.client.force_login(self.user)
+
+    def post(self, form, **data):
+        return self.client.post(self.url, {"form": form, **data})
+
+    def test_login_required(self):
+        self.client.logout()
+        self.assertRedirects(self.client.get(self.url), f"{reverse('Manager:login')}?next={self.url}")
+
+    def test_shows_info_and_stats(self):
+        Task.objects.create(user=self.user, title="Late one", due_date=timezone.now() - timedelta(days=1))
+        Task.objects.create(user=self.user, title="Finished one", due_date=timezone.now(), finished=True)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, "me@example.test")
+        self.assertEqual(resp.context["place"], 2)  # "taken" has more points
+        self.assertEqual(resp.context["ranked_users"], 2)
+        self.assertEqual((resp.context["pending_count"], resp.context["overdue_count"]), (1, 1))
+        self.assertContains(resp, "Finished one")
+
+    def test_every_avatar_links_to_profile(self):
+        for name in ["dashboard", "goallist", "goal_create", "profile"]:
+            self.assertContains(self.client.get(reverse(f"Manager:{name}")), f'href="{self.url}"', msg_prefix=name)
+        self.assertRedirects(self.client.get(reverse("Manager:change_username")), self.url)
+
+    def test_change_name(self):
+        self.post("details", first_name="  Ada ", last_name="Lovelace")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.get_full_name(), "Ada Lovelace")
+
+    def test_change_username_once(self):
+        resp = self.post("username", username="ada_l")
+        self.assertRedirects(resp, f"{self.url}?section=username")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "ada_l")
+        self.assertFalse(self.user.can_change_username)
+        # Second change is refused.
+        resp = self.post("username", username="ada_two")
+        self.assertContains(resp, "already used your one username change")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "ada_l")
+
+    def test_username_rules(self):
+        cases = {
+            "ab": "at least 3",
+            "has space": "No spaces",
+            "TAKEN": "already taken",  # case-insensitive clash with "taken"
+            "x" * 31: "at most 30",
+        }
+        for bad, message in cases.items():
+            resp = self.post("username", username=bad)
+            self.assertContains(resp, message, msg_prefix=bad)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "me")
+        self.assertTrue(self.user.can_change_username)
+
+    def test_change_email_needs_password(self):
+        resp = self.post("email", email="new@example.test", current_password="wrong")
+        self.assertContains(resp, "current password is not correct")
+        resp = self.post("email", email="TAKEN@example.test", current_password=self.PASSWORD)
+        self.assertContains(resp, "already registered")
+        self.post("email", email="new@example.test", current_password=self.PASSWORD)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "new@example.test")
+        login = self.client_class().post(reverse("Manager:login"), {"username": "new@example.test", "password": self.PASSWORD})
+        self.assertEqual(login.status_code, 302)
+
+    def test_change_password_keeps_you_logged_in(self):
+        new = "Brand!New123x"
+        other_device = self.client_class()
+        other_device.force_login(self.user)
+        resp = self.post("password", old_password="wrong", new_password1=new, new_password2=new)
+        self.assertContains(resp, "old password was entered incorrectly")
+        self.post("password", old_password=self.PASSWORD, new_password1=new, new_password2=new)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(new))
+        self.assertEqual(self.client.get(self.url).status_code, 200)           # still logged in here
+        self.assertEqual(other_device.get(self.url).status_code, 302)          # other device logged out
+
+    def test_weak_password_rejected(self):
+        self.post("password", old_password=self.PASSWORD, new_password1="weak", new_password2="weak")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.PASSWORD))
+
+    def test_delete_account(self):
+        Task.objects.create(user=self.user, title="Mine", due_date=timezone.now())
+        resp = self.post("delete", password="wrong")
+        self.assertContains(resp, "account was not deleted")
+        resp = self.post("delete", password=self.PASSWORD)
+        self.assertRedirects(resp, reverse("web:home"), fetch_redirect_response=False)
+        self.assertFalse(CustomUser.objects.filter(email="me@example.test").exists())
+        self.assertFalse(Task.objects.filter(title="Mine").exists())
+
+    def test_last_superuser_cannot_delete_self(self):
+        boss = CustomUser.objects.create_superuser(email="boss@example.test", password=self.PASSWORD)
+        self.client.force_login(boss)
+        self.assertContains(self.client.get(self.url), "only superuser")
+        self.post("delete", password=self.PASSWORD)
+        self.assertTrue(CustomUser.objects.filter(pk=boss.pk).exists())
+
+    def test_unknown_form_is_ignored(self):
+        self.assertRedirects(self.post("hack", username="x"), self.url)

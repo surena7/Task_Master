@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.db.models import Q, Count, Sum
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
-from Manager.models import Task, Tag
+from Manager.models import Announcement, Task, Tag
 from Manager.forms import *
 from datetime import datetime, timedelta
 from django.contrib.auth import login, authenticate
@@ -129,6 +129,9 @@ class TaskListView(LoginRequiredMixin, ListView):
 
         
         context["goals"] = Goal.objects.filter(user=user)[:5]
+
+        # Messages posted by admins from the control panel.
+        context["announcements"] = Announcement.objects.filter(is_active=True)[:3]
 
         
         # Active series first (soonest next occurrence first), then paused/ended ones.
@@ -617,7 +620,13 @@ class RegisterView(CreateView) :
     form_class = CustomRegisterForm
     template_name = "registrations/signup.html"
     success_url = reverse_lazy("Manager:dashboard")
-    
+
+    def dispatch(self, request, *args, **kwargs):
+        # Already logged in: no need to sign up again.
+        if request.user.is_authenticated:
+            return redirect("Manager:dashboard")
+        return super().dispatch(request, *args, **kwargs)
+
     def form_valid(self , form) :
         user = form.save()
         login(self.request , user)
@@ -649,36 +658,12 @@ class CustomLoginView(LoginView) :
         messages.success(self.request , f"Welcome back to TaskMaster, {username}!")
         return super().form_valid(form)
     
-    def form_invalid(self , form) :
-        messages.error(self.request , "Invalid email or password!")
-        return super().form_invalid(form)
+    # Errors are shown on the login page itself (form.non_field_errors in the template).
     
     
     
     
-class ChangeUsernameView(LoginRequiredMixin , UpdateView) :
-    model = CustomUser
-    fields = ["username"]
-    template_name = "Manager/change_username.html"
-    success_url = reverse_lazy("Manager:dashboard")
-    
-    def get_object(self) :
-        return self.request.user
-    
-    def form_valid(self , form) :
-        try :
-            new_username = form.cleaned_data["username"]
-            self.request.user.change_username(new_username)
-            messages.success(self.request , f"Your username was changed to {new_username} successfully!")
-            return super().form_valid(form)
-        except ValueError as E :
-            messages.error(self.request , str(E))
-            return self.form_invalid(form)
-        
-    def get_context_data(self , **kwargs) :
-        context = super().get_context_data(**kwargs)
-        context["can_change"] = self.request.user.can_change_username
-        return context
+# The username change now lives on the profile page (profile_views.ProfileView).
     
     
     

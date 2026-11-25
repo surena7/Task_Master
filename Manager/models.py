@@ -372,15 +372,37 @@ class CustomUser(AbstractUser):
     TCTC = models.PositiveIntegerField(default=0 , verbose_name="Today's completed tasks count")
     task_reward = models.BooleanField(default=False)
     total_completed_tasks = models.PositiveIntegerField(default=0 , verbose_name="Total completed tasks")
-    
-    
-        
-    
+    # Set by the admin control panel when the account is banned (is_active=False).
+    banned_at = models.DateTimeField(null=True, blank=True)
+    ban_reason = models.CharField(max_length=300, blank=True, default="")
+
+    ROLE_MEMBER, ROLE_STAFF, ROLE_SUPERUSER = "member", "staff", "superuser"
+    ROLE_CHOICES = [
+        (ROLE_MEMBER, "Member"),
+        (ROLE_STAFF, "Staff (can open Django admin)"),
+        (ROLE_SUPERUSER, "Superuser (full control)"),
+    ]
+
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = []
 
     objects = CustomUserManager()
-    
+
+    @property
+    def role(self):
+        if self.is_superuser:
+            return self.ROLE_SUPERUSER
+        if self.is_staff:
+            return self.ROLE_STAFF
+        return self.ROLE_MEMBER
+
+    def get_role_display(self):
+        return {self.ROLE_SUPERUSER: "Superuser", self.ROLE_STAFF: "Staff", self.ROLE_MEMBER: "Member"}[self.role]
+
+    @property
+    def is_banned(self):
+        return not self.is_active and self.banned_at is not None
+
     
     def add_score(self , amount):
         self.scores += amount
@@ -438,19 +460,95 @@ class CustomUser(AbstractUser):
             self.username = username
         super().save(*args, **kwargs)
 
-    def change_username(self, new_username):
+    USERNAME_MIN, USERNAME_MAX = 3, 30
+    USERNAME_PATTERN = r"^[A-Za-z0-9._-]+$"
+
+    def username_problem(self, new_username):
+        """Return why ``new_username`` can't be used, or None if it is fine."""
+        import re
         if not self.can_change_username:
-            raise ValueError("You cannot change your username anymore!")
-        if CustomUser.objects.filter(username=new_username).exclude(pk=self.pk).exists():
-            raise ValueError("This username is already taken!")
-        if len(new_username) < 3:
-            raise ValueError("Username must be at least 3 characters!")
-        if len(new_username) > 150:
-            raise ValueError("Username must be less than 150 characters!")
+            return "You have already used your one username change. Ask an admin if you need another."
+        if len(new_username) < self.USERNAME_MIN:
+            return f"Username must be at least {self.USERNAME_MIN} characters."
+        if len(new_username) > self.USERNAME_MAX:
+            return f"Username must be at most {self.USERNAME_MAX} characters."
+        if not re.match(self.USERNAME_PATTERN, new_username):
+            return "Use only letters, numbers, dots (.), underscores (_) and hyphens (-). No spaces."
+        if new_username == self.username:
+            return "That is already your username."
+        if CustomUser.objects.filter(username__iexact=new_username).exclude(pk=self.pk).exists():
+            return "This username is already taken."
+        return None
+
+    def change_username(self, new_username):
+        problem = self.username_problem(new_username)
+        if problem:
+            raise ValueError(problem)
         self.username = new_username
         self.can_change_username = False
         self.username_changed_at = timezone.now()
-        self.save()
+        self.save(update_fields=["username", "can_change_username", "username_changed_at"])
 
     def __str__(self):
         return self.email
+
+class AdminAction(models.Model):
+    """A record of something an admin did in the control panel (who, to whom, what, when)."""
+
+    BAN, UNBAN, ROLE, SCORE_ADD, SCORE_REMOVE, SCORE_RESET = "ban", "unban", "role", "score_add", "score_remove", "score_reset"
+    USERNAME_RESET, DELETE, ANNOUNCE, PASSWORD = "username_reset", "delete", "announce", "password"
+    ACTIONS = [
+        (BAN, "Banned user"),
+        (UNBAN, "Unbanned user"),
+        (ROLE, "Changed role"),
+        (SCORE_ADD, "Added points"),
+        (SCORE_REMOVE, "Removed points"),
+        (SCORE_RESET, "Reset points"),
+        (USERNAME_RESET, "Allowed username change"),
+        (PASSWORD, "Changed password"),
+        (DELETE, "Deleted user"),
+        (ANNOUNCE, "Announcement"),
+    ]
+
+    admin = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                              related_name="admin_actions_done")
+    target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="admin_actions_received")
+    # Copies of the emails, so the log still makes sense after an account is deleted.
+    admin_label = models.CharField(max_length=254, blank=True)
+    target_label = models.CharField(max_length=254, blank=True)
+    action = models.CharField(max_length=20, choices=ACTIONS)
+    details = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.admin_label} → {self.get_action_display()} → {self.target_label}"
+
+    @classmethod
+    def log(cls, admin, action, target=None, details=""):
+        return cls.objects.create(
+            admin=admin, admin_label=admin.email if admin else "",
+            target=target, target_label=target.email if target else "",
+            action=action, details=details[:500],
+        )
+
+
+class Announcement(models.Model):
+    """A message from the admins shown at the top of every user's dashboard while active."""
+
+    LEVELS = [("info", "Info"), ("success", "Good news"), ("warning", "Warning")]
+
+    message = models.CharField(max_length=300)
+    level = models.CharField(max_length=10, choices=LEVELS, default="info")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.message[:60]

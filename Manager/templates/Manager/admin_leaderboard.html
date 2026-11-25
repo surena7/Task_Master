@@ -58,7 +58,7 @@
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a href="{% url 'Manager:leader-board' %}" class="btn"><i class="fas fa-trophy"></i> Public Leaderboard</a>
-            <a href="{% url 'admin:Manager_customuser_changelist' %}" class="btn"><i class="fas fa-cog"></i> Django Admin</a>
+            <a href="{% url 'Manager:control_panel' %}" class="btn"><i class="fas fa-tools"></i> Control Panel</a>
         </div>
     </div>
 
@@ -171,8 +171,9 @@
                         <td>{{ u.date_joined|date:"M d, Y" }}</td>
                         <td>
                             {% if u.is_superuser %}<span class="pill admin"><i class="fas fa-user-shield"></i> Superuser</span>
-                            {% elif u.is_active %}<span class="pill ok">Active</span>
-                            {% else %}<span class="pill off">Inactive</span>{% endif %}
+                            {% elif not u.is_active %}<span class="pill off">{% if u.banned_at %}<i class="fas fa-ban"></i> Banned{% else %}Inactive{% endif %}</span>
+                            {% elif u.is_staff %}<span class="pill staff">Staff</span>
+                            {% else %}<span class="pill ok">Active</span>{% endif %}
                         </td>
                     </tr>
                     {% endfor %}

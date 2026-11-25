@@ -1,0 +1,40 @@
+{% extends "Manager/admin_base.html" %}
+
+{% block title %}Task Master · Activity Log{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+        <div>
+            <h1><i class="fas fa-history"></i> Activity Log <span class="admin-badge">Superusers only</span></h1>
+            <div class="sub">Every change made from the control panel: who did it, to whom, and when.</div>
+        </div>
+        <a href="{% url 'Manager:control_panel' %}" class="btn"><i class="fas fa-arrow-left"></i> Control Panel</a>
+    </div>
+
+    <form method="get" class="inline-form" style="margin-bottom:16px;">
+        <select class="select" name="action" aria-label="Filter by action">
+            <option value="">All actions</option>
+            {% for value, label in action_choices %}<option value="{{ value }}" {% if value == action_filter %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Filter</button>
+        {% if action_filter %}<a href="{% url 'Manager:admin_log' %}" class="btn"><i class="fas fa-times"></i> Clear</a>{% endif %}
+    </form>
+
+    <div class="card">
+        {% if actions %}
+            <ul class="log">{% for a in actions %}{% include "Manager/_admin_log_item.html" %}{% endfor %}</ul>
+        {% else %}
+            <div class="muted" style="padding:20px 0;text-align:center;">No admin activity{% if action_filter %} of this kind{% endif %} yet.</div>
+        {% endif %}
+
+        {% if is_paginated %}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:.85rem;color:var(--text-secondary);">
+            <span>Page {{ page_obj.number }} of {{ paginator.num_pages }}</span>
+            <span style="display:flex;gap:8px;">
+                {% if page_obj.has_previous %}<a class="btn" href="?{% if action_filter %}action={{ action_filter }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"><i class="fas fa-chevron-left"></i> Newer</a>{% endif %}
+                {% if page_obj.has_next %}<a class="btn" href="?{% if action_filter %}action={{ action_filter }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Older <i class="fas fa-chevron-right"></i></a>{% endif %}
+            </span>
+        </div>
+        {% endif %}
+    </div>
+{% endblock %}

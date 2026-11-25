@@ -40,6 +40,13 @@
         <form class="auth-form active" id="loginForm" method="POST" action="{% url 'Manager:login' %}">
             {% csrf_token %}
 
+            {% if form.non_field_errors %}
+            <div role="alert" style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin-bottom:16px;border-radius:12px;font-size:.85rem;line-height:1.45;background:rgba(248,113,113,.10);border:1px solid rgba(248,113,113,.35);color:#fca5a5;">
+                <i class="fas fa-exclamation-circle" style="margin-top:2px;"></i>
+                <div>{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
+            </div>
+            {% endif %}
+
             <div class="form-group">
                 <label for="id_username">Email</label>
                 <div class="input-wrap">

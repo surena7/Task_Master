@@ -21,6 +21,11 @@
         .empty { color: var(--text-muted); font-size: .85rem; padding: 8px 0; }
         dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; font-size: .85rem; }
         dl.facts dt { color: var(--text-muted); }
+        .manage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+        .manage-box { border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 14px; background: rgba(255,255,255,.02); }
+        .manage-box.danger-zone { border-color: rgba(248,113,113,.3); }
+        .manage-title { font-weight: 600; font-size: .88rem; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; }
+        .manage-title i { color: var(--accent-2); }
 {% endblock %}
 
 {% block content %}
@@ -37,8 +42,8 @@
             <div class="email">{{ member.email }}</div>
             <div class="pills">
                 {% if rank %}<span class="pill muted"><i class="fas fa-trophy"></i> #{{ rank }} of {{ ranked_users }}</span>{% else %}<span class="pill muted">Not ranked (inactive)</span>{% endif %}
-                {% if member.is_superuser %}<span class="pill admin"><i class="fas fa-user-shield"></i> Superuser</span>{% endif %}
-                {% if member.is_active %}<span class="pill ok">Active</span>{% else %}<span class="pill off">Inactive</span>{% endif %}
+                {% if member.is_superuser %}<span class="pill admin"><i class="fas fa-user-shield"></i> Superuser</span>{% elif member.is_staff %}<span class="pill staff">Staff</span>{% else %}<span class="pill muted">Member</span>{% endif %}
+                {% if member.is_active %}<span class="pill ok">Active</span>{% elif member.is_banned %}<span class="pill off"><i class="fas fa-ban"></i> Banned</span>{% else %}<span class="pill off">Inactive</span>{% endif %}
                 {% if member.pk == request.user.pk %}<span class="pill muted">You</span>{% endif %}
             </div>
         </div>
@@ -51,6 +56,119 @@
         <div class="stat"><div class="label">Tasks now</div><div class="value">{{ task_count }}</div><div class="hint">{{ done_count }} done · {{ pending_count }} pending</div></div>
         <div class="stat"><div class="label">Overdue</div><div class="value" {% if overdue_count %}style="color:var(--danger);"{% endif %}>{{ overdue_count }}</div><div class="hint">unfinished, past due</div></div>
         <div class="stat"><div class="label">Goals</div><div class="value">{{ goal_count }}</div><div class="hint">{{ recurring|length }} repeat schedule{{ recurring|length|pluralize }}</div></div>
+    </div>
+
+    <!-- ====== Manage (control panel actions) ====== -->
+    <div class="card" style="margin-bottom:16px;">
+        <h3><i class="fas fa-tools"></i> Manage {{ member.username }}</h3>
+        {% if not member.is_active %}
+            <div style="padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:.85rem;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.3);color:#fca5a5;">
+                <i class="fas fa-ban"></i> This account is {% if member.is_banned %}banned since {{ member.banned_at|date:"M d, Y H:i" }}{% else %}inactive{% endif %}.
+                {% if member.ban_reason %}Reason: {{ member.ban_reason }}{% endif %}
+            </div>
+        {% endif %}
+
+        <div class="manage-grid">
+            <!-- Ban / unban -->
+            <div class="manage-box">
+                <div class="manage-title"><i class="fas fa-ban"></i> {% if member.is_active %}Ban user{% else %}Unban user{% endif %}</div>
+                {% if is_self %}
+                    <div class="help">You can't ban your own account.</div>
+                {% elif member.is_active %}
+                    <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'ban' %}" class="inline-form"
+                          onsubmit="return confirm('Ban {{ member.username|escapejs }}? They will be logged out and unable to log in.');">
+                        {% csrf_token %}
+                        <input class="field" type="text" name="reason" maxlength="300" placeholder="Reason (shown to them at login)" />
+                        <button type="submit" class="btn btn-danger"><i class="fas fa-ban"></i> Ban</button>
+                    </form>
+                    <div class="help">Logs them out everywhere. Their tasks and points are kept.</div>
+                {% else %}
+                    <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'unban' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success"><i class="fas fa-unlock"></i> Unban (allow login again)</button>
+                    </form>
+                {% endif %}
+            </div>
+
+            <!-- Role -->
+            <div class="manage-box">
+                <div class="manage-title"><i class="fas fa-user-tag"></i> Role</div>
+                {% if is_self %}
+                    <div class="help">You are a {{ member.get_role_display|lower }}. You can't change your own role; ask another superuser.</div>
+                {% else %}
+                    <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'role' %}" class="inline-form"
+                          onsubmit="return confirm('Change the role of {{ member.username|escapejs }}?');">
+                        {% csrf_token %}
+                        <select class="select" name="role" aria-label="Role" style="flex:1 1 200px;">
+                            {% for value, label in role_choices %}<option value="{{ value }}" {% if value == member.role %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                        <button type="submit" class="btn"><i class="fas fa-save"></i> Save role</button>
+                    </form>
+                    <div class="help">Superusers can use this control panel. Staff can only open Django admin, with the permissions you give them there.</div>
+                {% endif %}
+            </div>
+
+            <!-- Points -->
+            <div class="manage-box">
+                <div class="manage-title"><i class="fas fa-star"></i> Points <span class="muted" style="font-weight:400;">(now {{ member.scores }})</span></div>
+                <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'score' %}" class="inline-form" id="scoreForm">
+                    {% csrf_token %}
+                    <select class="select" name="operation" id="scoreOp" aria-label="Points action">
+                        <option value="add">Add</option>
+                        <option value="remove">Remove</option>
+                        <option value="reset">Reset to 0</option>
+                    </select>
+                    <input class="field" type="number" name="amount" id="scoreAmount" min="1" max="100000" placeholder="Points" style="flex:0 1 110px;" />
+                    <input class="field" type="text" name="reason" maxlength="200" placeholder="Reason (optional)" />
+                    <button type="submit" class="btn"><i class="fas fa-check"></i> Apply</button>
+                </form>
+                <div class="help">Changes their leaderboard points. Points never go below 0.</div>
+            </div>
+
+            <!-- Username -->
+            <div class="manage-box">
+                <div class="manage-title"><i class="fas fa-signature"></i> Username</div>
+                {% if member.can_change_username %}
+                    <div class="help" style="margin-top:0;">{{ member.username }} can still change their username once.</div>
+                {% else %}
+                    <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'username' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn"><i class="fas fa-redo"></i> Allow one more username change</button>
+                    </form>
+                    <div class="help">They already used their one change{% if member.username_changed_at %} on {{ member.username_changed_at|date:"M d, Y" }}{% endif %}.</div>
+                {% endif %}
+            </div>
+
+            <!-- Password -->
+            <div class="manage-box">
+                <div class="manage-title"><i class="fas fa-key"></i> Change password</div>
+                <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'password' %}" class="inline-form"
+                      onsubmit="return confirm('Change the password of {{ member.username|escapejs }}?');">
+                    {% csrf_token %}
+                    <input type="text" name="username" value="{{ member.email }}" autocomplete="username" hidden />
+                    <input class="field" type="password" name="new_password1" autocomplete="new-password" placeholder="New password" required />
+                    <input class="field" type="password" name="new_password2" autocomplete="new-password" placeholder="Repeat new password" required />
+                    <button type="submit" class="btn"><i class="fas fa-key"></i> Set password</button>
+                </form>
+                <div class="help">At least 8 characters with upper and lower case letters, a number and a symbol.{% if not is_self %} They will be logged out of all devices.{% endif %} Tell them the new password privately; it is never saved in the activity log.</div>
+            </div>
+
+            <!-- Delete -->
+            <div class="manage-box danger-zone">
+                <div class="manage-title" style="color:var(--danger);"><i class="fas fa-trash-alt"></i> Delete account</div>
+                {% if is_self %}
+                    <div class="help">You can't delete your own account here.</div>
+                {% else %}
+                    <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'delete' %}" class="inline-form"
+                          onsubmit="return confirm('Permanently delete {{ member.username|escapejs }} and ALL their tasks, goals and schedules? This cannot be undone.');">
+                        {% csrf_token %}
+                        <input class="field" type="text" name="confirm_email" autocomplete="off" placeholder="Type {{ member.email }} to confirm" />
+                        <button type="submit" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Delete forever</button>
+                    </form>
+                    <div class="help">Removes the account and everything in it. Banning is safer because it can be undone.</div>
+                {% endif %}
+            </div>
+        </div>
     </div>
 
     <div class="grid-2">
@@ -111,6 +229,16 @@
             {% else %}<div class="empty">No goals.</div>{% endif %}
         </div>
 
+        <!-- Admin history for this user -->
+        <div class="card">
+            <h3><i class="fas fa-history"></i> Admin history</h3>
+            {% if member_log %}
+                <ul class="log">{% for a in member_log %}{% include "Manager/_admin_log_item.html" %}{% endfor %}</ul>
+            {% else %}
+                <div class="empty">No admin changes to this account yet.</div>
+            {% endif %}
+        </div>
+
         <!-- Recurring schedules -->
         <div class="card">
             <h3><i class="fas fa-rotate"></i> Repeat Schedules</h3>
@@ -133,4 +261,19 @@
             {% else %}<div class="empty">No repeat schedules.</div>{% endif %}
         </div>
     </div>
+    <script>
+        // Hide the points box when "Reset to 0" is chosen.
+        (function () {
+            const op = document.getElementById('scoreOp');
+            const amount = document.getElementById('scoreAmount');
+            if (!op || !amount) return;
+            function update() {
+                const reset = op.value === 'reset';
+                amount.style.display = reset ? 'none' : '';
+                amount.required = !reset;
+            }
+            op.addEventListener('change', update);
+            update();
+        })();
+    </script>
 {% endblock %}

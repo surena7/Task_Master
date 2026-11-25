@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import CustomUser, Tag, Task   
+from .models import AdminAction, Announcement, CustomUser, Tag, Task   
 
 
 @admin.register(CustomUser)
@@ -38,3 +38,23 @@ class AdminTask(admin.ModelAdmin):
     list_display = ["title", "user", "priority", "created_at", "due_date", "finished"]
     list_filter = ["priority", "finished"]
     search_fields = ["title", "description"]
+
+
+@admin.register(AdminAction)
+class AdminActionAdmin(admin.ModelAdmin):
+    """The control panel's activity log. Read-only so the history can't be rewritten."""
+    list_display = ["created_at", "admin_label", "action", "target_label", "details"]
+    list_filter = ["action"]
+    search_fields = ["admin_label", "target_label", "details"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Announcement)
+class AnnouncementAdmin(admin.ModelAdmin):
+    list_display = ["message", "level", "is_active", "created_by", "created_at"]
+    list_filter = ["level", "is_active"]

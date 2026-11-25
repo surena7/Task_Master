@@ -1,0 +1,18 @@
+<li>
+    <span class="icon {{ a.action }}">
+        <i class="fas {% if a.action == 'ban' %}fa-ban{% elif a.action == 'unban' %}fa-unlock{% elif a.action == 'role' %}fa-user-tag{% elif a.action == 'score_add' %}fa-plus{% elif a.action == 'score_remove' %}fa-minus{% elif a.action == 'score_reset' %}fa-undo{% elif a.action == 'username_reset' %}fa-signature{% elif a.action == 'password' %}fa-key{% elif a.action == 'delete' %}fa-trash-alt{% else %}fa-bullhorn{% endif %}"></i>
+    </span>
+    <div style="min-width:0;">
+        <div>
+            <strong>{% if a.admin %}{{ a.admin.username }}{% else %}{{ a.admin_label|default:"Someone" }}{% endif %}</strong>
+            · {{ a.get_action_display|lower }}
+            {% if a.target %}
+                · <a href="{% url 'Manager:admin_user_detail' a.target.pk %}" style="text-decoration:none;">{{ a.target.username }}</a>
+            {% elif a.target_label %}
+                · <span class="muted">{{ a.target_label }}</span>
+            {% endif %}
+        </div>
+        {% if a.details %}<div class="details">{{ a.details }}</div>{% endif %}
+        <div class="when">{{ a.created_at|date:"M d, Y H:i" }} · {{ a.created_at|timesince }} ago</div>
+    </div>
+</li>

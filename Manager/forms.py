@@ -2,11 +2,11 @@ from django import forms
 from Manager.models import Task, Tag
 from django.utils import timezone
 from django.db import models
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from .validators import CustomPasswordValidator
-from .models import CustomUser, Goal, RecurringTasks
+from .models import Announcement, CustomUser, Goal, RecurringTasks
 
 
 class TaskForm(forms.ModelForm):
@@ -266,6 +266,171 @@ class CustomLoginForm(AuthenticationForm):
         label="Password"
     )
 
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        "invalid_login": "Invalid email or password.",
+    }
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["username"].widget.attrs.update({"autofocus": True})
+
+    def clean(self):
+        try:
+            return super().clean()
+        except ValidationError:
+            # Django rejects banned (inactive) accounts as a normal failed login.
+            # If the password is right, tell them the account is suspended instead.
+            email = self.cleaned_data.get("username")
+            password = self.cleaned_data.get("password")
+            user = CustomUser.objects.filter(email__iexact=email).first() if email else None
+            if user and not user.is_active and password and user.check_password(password):
+                reason = f" Reason: {user.ban_reason}" if user.ban_reason else ""
+                raise ValidationError(
+                    f"Your account has been suspended by an administrator.{reason}", code="banned",
+                )
+            raise
+
+
+# ---------- Admin control panel forms ----------
+
+class BanForm(forms.Form):
+    reason = forms.CharField(
+        max_length=300, required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Reason (shown to the user when they try to log in)"}),
+    )
+
+
+class RoleForm(forms.Form):
+    role = forms.ChoiceField(choices=CustomUser.ROLE_CHOICES)
+
+
+class ScoreForm(forms.Form):
+    OPERATIONS = [("add", "Add points"), ("remove", "Remove points"), ("reset", "Reset to 0")]
+    operation = forms.ChoiceField(choices=OPERATIONS)
+    amount = forms.IntegerField(min_value=1, max_value=100000, required=False,
+                                widget=forms.NumberInput(attrs={"placeholder": "Points"}))
+    reason = forms.CharField(max_length=200, required=False,
+                             widget=forms.TextInput(attrs={"placeholder": "Reason (optional)"}))
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("operation") in ("add", "remove") and not cleaned.get("amount"):
+            self.add_error("amount", "Enter how many points.")
+        return cleaned
+
+
+class DeleteUserForm(forms.Form):
+    confirm_email = forms.CharField(
+        widget=forms.TextInput(attrs={"placeholder": "Type the user's email to confirm", "autocomplete": "off"}),
+    )
+
+    def __init__(self, *args, target=None, **kwargs):
+        self.target = target
+        super().__init__(*args, **kwargs)
+
+    def clean_confirm_email(self):
+        value = self.cleaned_data["confirm_email"].strip()
+        if self.target is None or value.lower() != self.target.email.lower():
+            raise forms.ValidationError("The email doesn't match, so the account was not deleted.")
+        return value
+
+
+class AnnouncementForm(forms.ModelForm):
+    class Meta:
+        model = Announcement
+        fields = ["message", "level"]
+        widgets = {
+            "message": forms.TextInput(attrs={"placeholder": "Message shown at the top of every dashboard"}),
+        }
+
+
+# ---------- Profile forms (the logged-in user editing their own account) ----------
+
+class ProfileDetailsForm(forms.ModelForm):
+    class Meta:
+        model = CustomUser
+        fields = ["first_name", "last_name"]
+        labels = {"first_name": "First name", "last_name": "Last name"}
+        widgets = {
+            "first_name": forms.TextInput(attrs={"placeholder": "First name", "autocomplete": "given-name"}),
+            "last_name": forms.TextInput(attrs={"placeholder": "Last name", "autocomplete": "family-name"}),
+        }
+
+    def clean_first_name(self):
+        return self.cleaned_data["first_name"].strip()
+
+    def clean_last_name(self):
+        return self.cleaned_data["last_name"].strip()
+
+
+class UsernameChangeForm(forms.Form):
+    username = forms.CharField(
+        label="New username", max_length=CustomUser.USERNAME_MAX,
+        widget=forms.TextInput(attrs={"placeholder": "New username", "autocomplete": "username"}),
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        problem = self.user.username_problem(username)
+        if problem:
+            raise forms.ValidationError(problem)
+        return username
+
+
+class EmailChangeForm(forms.Form):
+    email = forms.EmailField(label="New email", widget=forms.EmailInput(attrs={"placeholder": "New email address", "autocomplete": "email"}))
+    current_password = forms.CharField(
+        label="Current password",
+        widget=forms.PasswordInput(attrs={"placeholder": "Your current password", "autocomplete": "current-password"}),
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_email(self):
+        email = CustomUser.objects.normalize_email(self.cleaned_data["email"].strip())
+        if email.lower() == self.user.email.lower():
+            raise forms.ValidationError("That is already your email.")
+        if CustomUser.objects.filter(email__iexact=email).exclude(pk=self.user.pk).exists():
+            raise forms.ValidationError("This email is already registered.")
+        return email
+
+    def clean_current_password(self):
+        password = self.cleaned_data["current_password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError("Your current password is not correct.")
+        return password
+
+
+class ProfilePasswordForm(PasswordChangeForm):
+    """Django's password change form (old password + new twice, site password rules)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].widget.attrs.update({"placeholder": "Current password", "autofocus": False})
+        self.fields["new_password1"].widget.attrs.update({"placeholder": "New password"})
+        self.fields["new_password2"].widget.attrs.update({"placeholder": "Repeat new password"})
+        self.fields["new_password1"].help_text = ""
+
+
+class DeleteAccountForm(forms.Form):
+    password = forms.CharField(
+        label="Your password",
+        widget=forms.PasswordInput(attrs={"placeholder": "Your password", "autocomplete": "current-password"}),
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError("Your password is not correct, so your account was not deleted.")
+        return password

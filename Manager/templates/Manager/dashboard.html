@@ -661,6 +661,18 @@
             font-weight: 600;
         }
 
+        .announcement {
+            display: flex; align-items: flex-start; gap: 10px;
+            padding: 12px 16px; margin-bottom: 14px; border-radius: var(--radius-sm);
+            font-size: 0.9rem; line-height: 1.45;
+            background: rgba(124, 109, 240, 0.10); border: 1px solid rgba(124, 109, 240, 0.35); color: var(--text-primary);
+        }
+        .announcement i { margin-top: 3px; color: var(--accent-2); }
+        .announcement--success { background: rgba(110, 231, 183, 0.08); border-color: rgba(110, 231, 183, 0.35); }
+        .announcement--success i { color: var(--accent-3); }
+        .announcement--warning { background: rgba(251, 191, 36, 0.08); border-color: rgba(251, 191, 36, 0.4); }
+        .announcement--warning i { color: #fbbf24; }
+
         .recurring-item {
             display: flex;
             justify-content: space-between;
@@ -994,6 +1006,10 @@
                 <span class="tooltip">Leaderboard</span>
             </a>
             {% if request.user.is_superuser %}
+            <a href="{% url 'Manager:control_panel' %}">
+                <i class="fas fa-tools"></i>
+                <span class="tooltip">Control Panel</span>
+            </a>
             <a href="{% url 'Manager:admin_leaderboard' %}">
                 <i class="fas fa-user-shield"></i>
                 <span class="tooltip">Admin Leaderboard</span>
@@ -1006,7 +1022,7 @@
                 {% csrf_token %}
                 <button type="submit"><i class="fas fa-sign-out-alt"></i></button>
             </form>
-            <a href="{% url 'Manager:change_username' %}" class="avatar" title="Change username">
+            <a href="{% url 'Manager:profile' %}" class="avatar" title="Your profile">
                 {{ request.user.username|slice:":2"|upper }}
             </a>
         </div>
@@ -1039,6 +1055,14 @@
         </div>
         </div>
 
+        <!-- Announcements from the admins -->
+        {% for ann in announcements %}
+        <div class="announcement announcement--{{ ann.level }} fade-in" role="status">
+            <i class="fas {% if ann.level == 'warning' %}fa-exclamation-triangle{% elif ann.level == 'success' %}fa-check-circle{% else %}fa-bullhorn{% endif %}"></i>
+            <span>{{ ann.message }}</span>
+        </div>
+        {% endfor %}
+
         <!-- Quick Actions -->
         <div class="quick-actions fade-in">
             <a href="?show_form=1" class="btn btn-primary">
@@ -1054,6 +1078,9 @@
                 <i class="fas fa-trophy"></i> Leaderboard
             </a>
             {% if request.user.is_superuser %}
+            <a href="{% url 'Manager:control_panel' %}" class="btn" style="border-color:rgba(251,191,36,0.35);color:#fbbf24;">
+                <i class="fas fa-tools"></i> Control Panel
+            </a>
             <a href="{% url 'Manager:admin_leaderboard' %}" class="btn" style="border-color:rgba(251,191,36,0.35);color:#fbbf24;">
                 <i class="fas fa-user-shield"></i> Admin Leaderboard
             </a>

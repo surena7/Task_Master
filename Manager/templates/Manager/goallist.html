@@ -682,7 +682,7 @@
                 {% csrf_token %}
                 <button type="submit"><i class="fas fa-sign-out-alt"></i></button>
             </form>
-            <a href="{% url 'Manager:change_username' %}" class="avatar" title="Change username">
+            <a href="{% url 'Manager:profile' %}" class="avatar" title="Your profile">
                 {{ request.user.username|slice:":2"|upper }}
             </a>
         </div>
