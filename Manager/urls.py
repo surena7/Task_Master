@@ -2,7 +2,7 @@ from django.urls import path
 from Manager.views import *
 from django.contrib.auth.views import LogoutView
 from django.views.generic import RedirectView
-from Manager.profile_views import ProfileView
+from Manager.profile_views import PlayerProfileView, ProfileView
 from Manager.admin_views import AdminLeaderBoardView, AdminUserDetailView
 from Manager import control_panel
 
@@ -27,6 +27,7 @@ urlpatterns = [
     path("restore_task/<int:pk>/" , restore_task , name="restore_task"),
     path("add_tag/" , AddTagView.as_view() , name = "add_tag"),
     path("leader-board/" , LeaderBoardView.as_view() , name="leader-board"),
+    path("players/<int:pk>/" , PlayerProfileView.as_view() , name="player_profile"),
     path("admin-leaderboard/" , AdminLeaderBoardView.as_view() , name="admin_leaderboard"),
     path("admin-leaderboard/user/<int:pk>/" , AdminUserDetailView.as_view() , name="admin_user_detail"),
     path("control-panel/" , control_panel.ControlPanelView.as_view() , name="control_panel"),

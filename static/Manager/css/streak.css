@@ -1,0 +1,113 @@
+/* ==================================================================
+   Daily streak flame (used by the {% streak_flame %} template tag)
+   Stages: 0 ember · 1 spark · 2 flame · 3 blaze · 4 blue-hot · 5 inferno · 6 legendary
+   ================================================================== */
+
+.streak-flame {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    vertical-align: middle;
+    line-height: 1;
+    --outer: #f97316;
+    --inner: #fbbf24;
+    --core: #fef3c7;
+    --glow: rgba(249, 115, 22, 0.55);
+    --spark: #fde68a;
+    --speed: 1.6s;
+}
+
+.streak-flame .flame-svg { display: block; overflow: visible; }
+.streak-sm .flame-svg { width: 16px; height: 20px; }
+.streak-md .flame-svg { width: 30px; height: 38px; }
+.streak-lg .flame-svg { width: 64px; height: 80px; }
+.streak-xl .flame-svg { width: 88px; height: 110px; }
+
+.streak-flame .streak-count { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--inner); }
+.streak-sm .streak-count { font-size: .8rem; }
+.streak-md .streak-count { font-size: 1.1rem; }
+.streak-lg .streak-count { font-size: 1.6rem; }
+
+.flame-outer { fill: var(--outer); }
+.flame-inner { fill: var(--inner); }
+.flame-core  { fill: var(--core); }
+.flame-sparks circle { fill: var(--spark); }
+
+/* ——— Colours per stage ——— */
+.streak-stage-0 { --outer: #374151; --inner: #4b5563; --glow: transparent; }
+.streak-stage-0 .streak-count { color: #6b7280; }
+.streak-stage-1 { --outer: #f97316; --inner: #fbbf24; --glow: rgba(249, 115, 22, .45); --speed: 1.8s; }
+.streak-stage-2 { --outer: #f97316; --inner: #fbbf24; --core: #fef3c7; --glow: rgba(249, 115, 22, .55); --speed: 1.5s; }
+.streak-stage-3 { --outer: #ef4444; --inner: #f97316; --core: #fde68a; --glow: rgba(239, 68, 68, .6); --speed: 1.25s; }
+.streak-stage-4 { --outer: #f97316; --inner: #fbbf24; --core: #60a5fa; --glow: rgba(96, 165, 250, .6); --spark: #93c5fd; --speed: 1.1s; }
+.streak-stage-4 .streak-count { color: #93c5fd; }
+.streak-stage-5 { --outer: #a855f7; --inner: #ec4899; --core: #fde68a; --glow: rgba(168, 85, 247, .7); --spark: #f0abfc; --speed: 1s; }
+.streak-stage-5 .streak-count { color: #f0abfc; }
+.streak-stage-6 { --outer: #f59e0b; --inner: #fde047; --core: #ffffff; --glow: rgba(250, 204, 21, .85); --spark: #fef08a; --speed: .9s; }
+.streak-stage-6 .streak-count { color: #fde047; }
+
+/* ——— Glow ——— */
+.streak-flame:not(.streak-stage-0) .flame-svg { filter: drop-shadow(0 0 4px var(--glow)); }
+.streak-lg:not(.streak-stage-0) .flame-svg,
+.streak-xl:not(.streak-stage-0) .flame-svg { filter: drop-shadow(0 0 12px var(--glow)); }
+.streak-stage-6 .flame-svg { animation: flame-legend-glow 2.4s ease-in-out infinite; }
+
+/* ——— Flicker: each layer moves on its own so the shape keeps changing ——— */
+.flame-body, .flame-outer, .flame-inner, .flame-core {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+}
+.streak-flame:not(.streak-stage-0) .flame-outer { animation: flame-flicker var(--speed) ease-in-out infinite; }
+.streak-flame:not(.streak-stage-0) .flame-inner { animation: flame-flicker-inner calc(var(--speed) * .8) ease-in-out infinite; }
+.streak-flame:not(.streak-stage-0) .flame-core  { animation: flame-flicker-core calc(var(--speed) * .6) ease-in-out infinite; }
+.streak-stage-0 .flame-body { animation: flame-ember 3s ease-in-out infinite; }
+
+.flame-sparks circle { animation: flame-spark 1.6s ease-out infinite; opacity: 0; }
+.flame-sparks circle:nth-child(2) { animation-delay: .4s; }
+.flame-sparks circle:nth-child(3) { animation-delay: .8s; }
+.flame-sparks circle:nth-child(4) { animation-delay: 1.1s; }
+.flame-sparks circle:nth-child(5) { animation-delay: .2s; }
+.flame-sparks circle:nth-child(6) { animation-delay: .6s; }
+.flame-sparks circle:nth-child(7) { animation-delay: 1.3s; }
+
+@keyframes flame-flicker {
+    0%, 100% { transform: scale(1, 1) skewX(0deg); }
+    25%      { transform: scale(.96, 1.05) skewX(-3deg); }
+    50%      { transform: scale(1.03, .96) skewX(2deg); }
+    75%      { transform: scale(.98, 1.04) skewX(-1.5deg); }
+}
+@keyframes flame-flicker-inner {
+    0%, 100% { transform: scale(1, 1) skewX(0deg); }
+    33%      { transform: scale(.92, 1.08) skewX(4deg); }
+    66%      { transform: scale(1.05, .94) skewX(-3deg); }
+}
+@keyframes flame-flicker-core {
+    0%, 100% { transform: scale(1, 1); opacity: 1; }
+    50%      { transform: scale(.88, 1.12); opacity: .85; }
+}
+@keyframes flame-ember {
+    0%, 100% { opacity: .55; }
+    50%      { opacity: .8; }
+}
+@keyframes flame-spark {
+    0%   { transform: translateY(0); opacity: 0; }
+    15%  { opacity: 1; }
+    100% { transform: translateY(-22px); opacity: 0; }
+}
+@keyframes flame-legend-glow {
+    0%, 100% { filter: drop-shadow(0 0 10px rgba(250, 204, 21, .7)); }
+    50%      { filter: drop-shadow(0 0 22px rgba(250, 204, 21, 1)) drop-shadow(0 0 6px rgba(255, 255, 255, .6)); }
+}
+
+/* ——— At risk: nothing completed today yet, the flame dims and pulses ——— */
+.streak-at-risk .flame-svg { opacity: .55; filter: grayscale(.45) drop-shadow(0 0 3px var(--glow)); }
+.streak-at-risk .flame-body { animation: flame-risk 2s ease-in-out infinite; }
+@keyframes flame-risk {
+    0%, 100% { opacity: .65; }
+    50%      { opacity: 1; }
+}
+
+/* Respect users who prefer less motion. */
+@media (prefers-reduced-motion: reduce) {
+    .streak-flame *, .streak-flame .flame-svg { animation: none !important; }
+}

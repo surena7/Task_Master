@@ -106,3 +106,49 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             user.delete()
             return redirect("web:home")
         return redirect(f"{request.path}?section={name}")
+
+
+# ---------- Public player profiles (reached from the leaderboard) ----------
+
+TOP_LIST_SIZE = 10
+
+
+def top_player_ids():
+    """Ids of the players currently shown in the leaderboard's top 10."""
+    return list(
+        CustomUser.objects.filter(is_active=True)
+        .order_by("-scores", "date_joined", "id")
+        .values_list("pk", flat=True)[:TOP_LIST_SIZE]
+    )
+
+
+class PlayerProfileView(LoginRequiredMixin, TemplateView):
+    """A read-only, public view of a top-10 player. Shows no email or task titles."""
+
+    template_name = "Manager/player_profile.html"
+
+    def get(self, request, pk, *args, **kwargs):
+        if pk == request.user.pk:
+            return redirect("Manager:profile")  # your own profile has more (and editable) details
+        player = CustomUser.objects.filter(pk=pk, is_active=True).first()
+        if player is None or (pk not in top_player_ids() and not request.user.is_superuser):
+            # Only top-10 players have public profiles.
+            return self.render_to_response({"not_available": True}, status=404)
+        return self.render_to_response(self.get_context_data(player=player))
+
+    def get_context_data(self, player=None, **kwargs):
+        context = super().get_context_data(**kwargs)
+        place, ranked = leaderboard_place(player)
+        my_place, _ = leaderboard_place(self.request.user)
+        goals = Goal.objects.filter(user=player)
+        context.update({
+            "player": player,
+            "place": place,
+            "ranked_users": ranked,
+            "goals_completed": goals.filter(status="completed").count(),
+            "goals_active": goals.filter(status__in=["pending", "in_progress"]).count(),
+            "my_place": my_place,
+            "points_gap": player.scores - self.request.user.scores,
+            "points_gap_abs": abs(player.scores - self.request.user.scores),
+        })
+        return context

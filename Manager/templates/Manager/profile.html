@@ -1,4 +1,5 @@
 {% extends "Manager/app_base.html" %}
+{% load streak_tags %}
 
 {% block title %}Task Master · Your Profile{% endblock %}
 
@@ -15,6 +16,18 @@
         .hero .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 
         .stat a { text-decoration: none; }
+
+        .streak-card { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-bottom: 16px;
+            background: radial-gradient(circle at 10% 50%, rgba(249,115,22,.10), transparent 55%), var(--bg-card); }
+        .streak-card.at-risk { border-color: rgba(251, 191, 36, .35); }
+        .streak-card-text { flex: 1 1 220px; min-width: 0; }
+        .streak-card .label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+        .streak-big { font-size: 2.4rem; font-weight: 800; line-height: 1.1; margin-top: 4px; }
+        .streak-big span { font-size: 1rem; font-weight: 500; color: var(--text-secondary); }
+        .streak-stage-name { font-weight: 600; color: var(--accent-2); margin-top: 2px; }
+        .streak-note { font-size: .85rem; color: var(--text-secondary); margin-top: 8px; line-height: 1.5; }
+        .streak-card-side { display: flex; flex-direction: column; gap: 10px; font-size: .85rem; min-width: 170px; }
+        .streak-card-side div { display: flex; flex-direction: column; gap: 2px; }
         .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
         dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 18px; font-size: .88rem; }
         dl.facts dt { color: var(--text-muted); }
@@ -60,9 +73,30 @@
             <div class="handle">@{{ me.username }} · {{ me.email }}</div>
             <div class="pills">
                 {% if place %}<a href="{% url 'Manager:leader-board' %}" class="pill muted" style="text-decoration:none;"><i class="fas fa-trophy"></i> #{{ place }} of {{ ranked_users }}</a>{% endif %}
+                <span class="pill muted">{% streak_flame me.streak size="sm" at_risk=me.streak_at_risk show_number=True %} day streak</span>
                 {% if me.is_superuser %}<span class="pill admin"><i class="fas fa-user-shield"></i> Superuser</span>{% elif me.is_staff %}<span class="pill staff">Staff</span>{% else %}<span class="pill muted">Member</span>{% endif %}
                 <span class="pill muted"><i class="far fa-calendar-alt"></i> Joined {{ me.date_joined|date:"M Y" }}</span>
             </div>
+        </div>
+    </div>
+
+    <!-- ====== Daily streak ====== -->
+    <div class="card streak-card{% if me.streak_at_risk %} at-risk{% endif %}">
+        <div class="streak-card-flame">{% streak_flame me.streak size="xl" at_risk=me.streak_at_risk %}</div>
+        <div class="streak-card-text">
+            <div class="label">Daily streak</div>
+            <div class="streak-big">{{ me.streak }} <span>day{{ me.streak|pluralize }}</span></div>
+            <div class="streak-stage-name">{{ me.streak|flame_stage_name }}</div>
+            <div class="streak-note">
+                {% if not me.streak %}Complete a task today to light your flame.
+                {% elif me.streak_at_risk %}<strong style="color:#fbbf24;">You haven't completed a task today. Do one before midnight to keep your streak!</strong>
+                {% else %}You completed a task today. Come back tomorrow to keep it growing.{% endif %}
+            </div>
+        </div>
+        <div class="streak-card-side">
+            <div><span class="muted">Best streak</span><strong>{{ me.longest_streak }} day{{ me.longest_streak|pluralize }}</strong></div>
+            {% streak_next_stage me.streak as next_stage %}
+            {% if next_stage %}<div><span class="muted">Next flame</span><strong>{{ next_stage }}</strong></div>{% endif %}
         </div>
     </div>
 

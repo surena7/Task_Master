@@ -620,3 +620,154 @@ class ProfileTests(TestCase):
 
     def test_unknown_form_is_ignored(self):
         self.assertRedirects(self.post("hack", username="x"), self.url)
+
+
+@FAST_HASHER
+class DailyStreakTests(TestCase):
+    """Consecutive days with a completed task, and the flame that shows it."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="streak@example.test", password="Xy!12345abc")
+        self.today = timezone.localdate()
+
+    def day(self, offset):
+        return self.today + timedelta(days=offset)
+
+    def test_consecutive_days_grow_the_streak(self):
+        for offset in (-2, -1, 0):
+            self.assertTrue(self.user.record_streak_day(self.day(offset)))
+        self.assertEqual((self.user.current_streak, self.user.longest_streak, self.user.streak), (3, 3, 3))
+        self.assertFalse(self.user.streak_at_risk)
+
+    def test_same_day_counts_once(self):
+        self.user.record_streak_day(self.today)
+        self.assertFalse(self.user.record_streak_day(self.today))
+        self.assertEqual(self.user.current_streak, 1)
+
+    def test_streak_survives_until_end_of_next_day_then_breaks(self):
+        self.user.record_streak_day(self.day(-1))
+        self.assertEqual(self.user.streak, 1)
+        self.assertTrue(self.user.streak_at_risk)       # nothing done today yet
+        self.user.last_streak_date = self.day(-2)
+        self.assertEqual(self.user.streak, 0)            # a whole day was missed
+
+    def test_missed_day_restarts_but_keeps_best(self):
+        for offset in (-6, -5, -4, -3):
+            self.user.record_streak_day(self.day(offset))
+        self.user.record_streak_day(self.today)          # day -2 and -1 were missed
+        self.assertEqual((self.user.current_streak, self.user.longest_streak), (1, 4))
+
+    def test_completing_tasks_updates_streak_once_per_day(self):
+        self.client.force_login(self.user)
+        self.user.record_streak_day(self.day(-1))
+        tasks = [Task.objects.create(user=self.user, title=f"T{i}", due_date=timezone.now()) for i in range(2)]
+        resp = self.client.post(reverse("Manager:complete_task", args=[tasks[0].pk]), follow=True)
+        self.assertContains(resp, "2-day streak")
+        self.client.post(reverse("Manager:complete_task", args=[tasks[1].pk]))
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.current_streak, self.user.last_streak_date), (2, self.today))
+
+    def test_flame_stages(self):
+        from .templatetags.streak_tags import flame_stage, flame_stage_name, streak_next_stage
+        expected = {0: 0, 1: 1, 2: 1, 3: 2, 6: 2, 7: 3, 13: 3, 14: 4, 29: 4, 30: 5, 99: 5, 100: 6, 365: 6}
+        for days, stage in expected.items():
+            self.assertEqual(flame_stage(days), stage, days)
+        self.assertEqual(flame_stage_name(7), "Blaze")
+        self.assertEqual(streak_next_stage(5), "2 more days to Blaze")
+        self.assertEqual(streak_next_stage(13), "1 more day to Blue-hot")
+        self.assertEqual(streak_next_stage(150), "")
+
+    def test_flame_shape_changes_with_stage(self):
+        from django.template import Context, Template
+        tpl = Template("{% load streak_tags %}{% streak_flame days size='md' %}")
+        small, big = tpl.render(Context({"days": 1})), tpl.render(Context({"days": 30}))
+        self.assertIn("streak-stage-1", small)
+        self.assertIn("streak-stage-5", big)
+        self.assertNotIn("flame-sparks", small)
+        self.assertIn("flame-sparks", big)
+        self.assertNotEqual(small.split('d="')[1].split('"')[0], big.split('d="')[1].split('"')[0])
+
+    def test_flame_shows_on_dashboard_profile_and_leaderboard(self):
+        self.user.record_streak_day(self.today)
+        other = CustomUser.objects.create_user(email="friend@example.test", password="Xy!12345abc", scores=10,
+                                               current_streak=8, last_streak_date=self.today)
+        self.client.force_login(self.user)
+        for name in ["dashboard", "profile", "leader-board"]:
+            resp = self.client.get(reverse(f"Manager:{name}"))
+            self.assertContains(resp, "streak-flame", msg_prefix=name)
+            self.assertContains(resp, "streak.css", msg_prefix=name)
+        board = self.client.get(reverse("Manager:leader-board"))
+        self.assertContains(board, "8-day streak · Blaze")  # other people's streaks are visible
+
+    def test_backfill_from_completed_tasks(self):
+        import importlib
+        backfill = importlib.import_module("Manager.migrations.0008_daily_streak").backfill_streaks
+        from django.apps import apps as real_apps
+        now = timezone.now()
+        for days_ago in (0, 1, 2, 5, 6):  # runs of 3 (current) and 2
+            Task.objects.create(user=self.user, title="x", due_date=now, finished=True,
+                                completed_at=now - timedelta(days=days_ago))
+        CustomUser.objects.filter(pk=self.user.pk).update(current_streak=0, longest_streak=0, last_streak_date=None)
+        backfill(real_apps, None)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.current_streak, self.user.longest_streak, self.user.streak), (3, 3, 3))
+
+
+@FAST_HASHER
+class PlayerProfileTests(TestCase):
+    """Public profiles of top-10 players, opened from the leaderboard."""
+
+    def setUp(self):
+        # 12 players with 120, 110, ... 10 points; "me" has 5 points (not in the top 10).
+        self.players = [CustomUser.objects.create_user(email=f"p{i}@example.test", password="Xy!12345abc",
+                                                       scores=120 - i * 10) for i in range(12)]
+        self.me = CustomUser.objects.create_user(email="me@example.test", password="Xy!12345abc", scores=5)
+        self.client.force_login(self.me)
+
+    def url(self, user):
+        return reverse("Manager:player_profile", args=[user.pk])
+
+    def test_leaderboard_names_link_to_profiles(self):
+        resp = self.client.get(reverse("Manager:leader-board"))
+        for player in self.players[:10]:
+            self.assertContains(resp, f'href="{self.url(player)}"')
+        self.assertNotContains(resp, f'href="{self.url(self.players[10])}"')  # #11 isn't shown
+        self.assertContains(resp, f'href="{reverse("Manager:profile")}"')    # my own row
+
+    def test_top_player_profile_shows_public_info_only(self):
+        top = self.players[0]
+        Goal.objects.create(user=top, title="Secret goal title", status="completed")
+        Task.objects.create(user=top, title="Secret task title", due_date=timezone.now())
+        resp = self.client.get(self.url(top))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, top.username)
+        self.assertContains(resp, "#1 of 13")
+        self.assertEqual(resp.context["goals_completed"], 1)
+        self.assertContains(resp, "115 points")  # 120 - 5: how far ahead of me they are
+        for private in (top.email, "Secret goal title", "Secret task title"):
+            self.assertNotContains(resp, private)
+
+    def test_players_outside_top_ten_are_private(self):
+        resp = self.client.get(self.url(self.players[10]))
+        self.assertEqual(resp.status_code, 404)
+        self.assertContains(resp, "Profile not available", status_code=404)
+
+    def test_inactive_and_missing_users(self):
+        banned = self.players[0]
+        banned.is_active = False
+        banned.save()
+        self.assertEqual(self.client.get(self.url(banned)).status_code, 404)
+        self.assertEqual(self.client.get(reverse("Manager:player_profile", args=[99999])).status_code, 404)
+
+    def test_own_profile_redirects(self):
+        self.client.force_login(self.players[0])
+        self.assertRedirects(self.client.get(self.url(self.players[0])), reverse("Manager:profile"))
+
+    def test_superusers_can_view_anyone(self):
+        boss = CustomUser.objects.create_superuser(email="boss@example.test", password="Xy!12345abc")
+        self.client.force_login(boss)
+        self.assertEqual(self.client.get(self.url(self.players[11])).status_code, 200)
+
+    def test_login_required(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url(self.players[0])).status_code, 302)

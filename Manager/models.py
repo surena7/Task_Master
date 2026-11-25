@@ -375,6 +375,10 @@ class CustomUser(AbstractUser):
     # Set by the admin control panel when the account is banned (is_active=False).
     banned_at = models.DateTimeField(null=True, blank=True)
     ban_reason = models.CharField(max_length=300, blank=True, default="")
+    # Daily streak: consecutive days with at least one completed task.
+    current_streak = models.PositiveIntegerField(default=0)
+    longest_streak = models.PositiveIntegerField(default=0)
+    last_streak_date = models.DateField(null=True, blank=True)  # last day a task was completed
 
     ROLE_MEMBER, ROLE_STAFF, ROLE_SUPERUSER = "member", "staff", "superuser"
     ROLE_CHOICES = [
@@ -402,6 +406,37 @@ class CustomUser(AbstractUser):
     @property
     def is_banned(self):
         return not self.is_active and self.banned_at is not None
+
+    # ---------- Daily streak ----------
+
+    @property
+    def streak(self):
+        """The streak as it stands today: it survives until the end of the day after the last completion."""
+        if not self.last_streak_date:
+            return 0
+        days_since = (timezone.localdate() - self.last_streak_date).days
+        return self.current_streak if days_since <= 1 else 0
+
+    @property
+    def streak_at_risk(self):
+        """True when the streak is alive but nothing has been completed today yet."""
+        return self.streak > 0 and self.last_streak_date != timezone.localdate()
+
+    def record_streak_day(self, day=None):
+        """Count ``day`` (default today) as a day with a completed task.
+
+        Returns True if the streak went up (first completion of the day)."""
+        day = day or timezone.localdate()
+        if self.last_streak_date == day:
+            return False
+        if self.last_streak_date == day - timedelta(days=1):
+            self.current_streak += 1
+        else:
+            self.current_streak = 1
+        self.last_streak_date = day
+        self.longest_streak = max(self.longest_streak, self.current_streak)
+        self.save(update_fields=["current_streak", "longest_streak", "last_streak_date"])
+        return True
 
     
     def add_score(self , amount):

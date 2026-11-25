@@ -316,7 +316,15 @@ def complete_task(request, pk):
             elif earned > 0 :
                 messages.success(request , f"You earned 5 points for completing this task. You have completed {today_count} tasks today!")
             else :
-                messages.info(request , f"You completed the task! Your daily limit is 50 points (10 tasks). After that you won't earn points for completing tasks, but you can still complete them. You have done {today_count} tasks today.")    
+                messages.info(request , f"You completed the task! Your daily limit is 50 points (10 tasks). After that you won't earn points for completing tasks, but you can still complete them. You have done {today_count} tasks today.")
+
+            # Daily streak: the first completed task of the day keeps the flame burning.
+            if request.user.record_streak_day():
+                days = request.user.current_streak
+                if days == 1:
+                    messages.success(request, "🔥 You lit your streak flame! Complete a task tomorrow to grow it.")
+                else:
+                    messages.success(request, f"🔥 {days}-day streak! Keep it going tomorrow.")
         
             
             if task.recurring_series_id:

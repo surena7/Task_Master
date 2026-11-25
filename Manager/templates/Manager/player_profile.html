@@ -1,0 +1,110 @@
+{% extends "Manager/app_base.html" %}
+{% load streak_tags %}
+
+{% block title %}Task Master · {% if player %}{{ player.username }}{% else %}Player{% endif %}{% endblock %}
+
+{% block extra_css %}
+        .hero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
+        .hero .big-avatar {
+            width: 84px; height: 84px; border-radius: 50%; flex-shrink: 0; position: relative;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--accent-gradient); color: #0b0e1a; font-size: 1.9rem; font-weight: 800;
+            box-shadow: var(--shadow-glow);
+        }
+        .hero .big-avatar.gold { background: linear-gradient(145deg, #fde68a, #fbbf24 45%, #d97706); }
+        .hero .big-avatar.silver { background: linear-gradient(145deg, #f3f4f6, #d1d5db 45%, #9ca3af); }
+        .hero .big-avatar.bronze { background: linear-gradient(145deg, #fcd34d, #d97706 50%, #92400e); }
+        .hero .medal { position: absolute; top: -14px; right: -6px; font-size: 1.6rem; }
+        .hero h1 { font-size: 1.6rem; font-weight: 700; }
+        .hero .handle { color: var(--text-secondary); font-size: .95rem; margin-top: 2px; }
+        .hero .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+        .streak-card { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-bottom: 16px;
+            background: radial-gradient(circle at 10% 50%, rgba(249,115,22,.10), transparent 55%), var(--bg-card); }
+        .streak-card-text { flex: 1 1 220px; min-width: 0; }
+        .streak-card .label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+        .streak-big { font-size: 2.4rem; font-weight: 800; line-height: 1.1; margin-top: 4px; }
+        .streak-big span { font-size: 1rem; font-weight: 500; color: var(--text-secondary); }
+        .streak-stage-name { font-weight: 600; color: var(--accent-2); margin-top: 2px; }
+        .streak-card-side { display: flex; flex-direction: column; gap: 10px; font-size: .85rem; min-width: 160px; }
+        .streak-card-side div { display: flex; flex-direction: column; gap: 2px; }
+
+        .compare { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: .9rem; color: var(--text-secondary); }
+        .compare i { color: var(--accent-2); font-size: 1.2rem; }
+        .compare strong { color: var(--text-primary); }
+
+        .unavailable { max-width: 460px; margin: 60px auto; text-align: center; }
+        .unavailable i { font-size: 2.4rem; color: var(--text-muted); margin-bottom: 14px; }
+        .unavailable h1 { font-size: 1.3rem; margin-bottom: 8px; }
+        .unavailable p { color: var(--text-secondary); font-size: .9rem; line-height: 1.6; margin-bottom: 18px; }
+{% endblock %}
+
+{% block content %}
+{% if not_available %}
+    <div class="card unavailable">
+        <i class="fas fa-user-lock"></i>
+        <h1>Profile not available</h1>
+        <p>Player profiles are public only while the player is in the leaderboard's top 10.</p>
+        <a href="{% url 'Manager:leader-board' %}" class="btn btn-primary"><i class="fas fa-trophy"></i> Back to the leaderboard</a>
+    </div>
+{% else %}
+    <div class="page-header">
+        <a href="{% url 'Manager:leader-board' %}" class="btn"><i class="fas fa-arrow-left"></i> Back to Leaderboard</a>
+        {% if request.user.is_superuser %}
+            <a href="{% url 'Manager:admin_user_detail' player.pk %}" class="btn"><i class="fas fa-user-shield"></i> Open in Admin</a>
+        {% endif %}
+    </div>
+
+    <!-- Header -->
+    <div class="hero">
+        <div class="big-avatar {% if place == 1 %}gold{% elif place == 2 %}silver{% elif place == 3 %}bronze{% endif %}">
+            {{ player.username|slice:":2"|upper }}
+            {% if place == 1 %}<span class="medal">🥇</span>{% elif place == 2 %}<span class="medal">🥈</span>{% elif place == 3 %}<span class="medal">🥉</span>{% endif %}
+        </div>
+        <div style="min-width:0;">
+            <h1>{{ player.username }}</h1>
+            <div class="handle">Task Master since {{ player.date_joined|date:"F Y" }}</div>
+            <div class="pills">
+                {% if place %}<span class="pill muted"><i class="fas fa-trophy"></i> #{{ place }} of {{ ranked_users }}</span>{% endif %}
+                <span class="pill muted">{% streak_flame player.streak size="sm" show_number=True %} day streak</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Streak -->
+    <div class="card streak-card">
+        <div>{% streak_flame player.streak size="xl" %}</div>
+        <div class="streak-card-text">
+            <div class="label">Daily streak</div>
+            <div class="streak-big">{{ player.streak }} <span>day{{ player.streak|pluralize }}</span></div>
+            <div class="streak-stage-name">{{ player.streak|flame_stage_name }}</div>
+        </div>
+        <div class="streak-card-side">
+            <div><span class="muted">Best streak</span><strong>{{ player.longest_streak }} day{{ player.longest_streak|pluralize }}</strong></div>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat"><div class="label">Points</div><div class="value" style="color:var(--accent-3);">{{ player.scores }}</div><div class="hint">Rank #{{ place }}</div></div>
+        <div class="stat"><div class="label">Tasks completed</div><div class="value">{{ player.total_completed_tasks }}</div><div class="hint">all time</div></div>
+        <div class="stat"><div class="label">Goals reached</div><div class="value">{{ goals_completed }}</div><div class="hint">{{ goals_active }} in progress</div></div>
+        <div class="stat"><div class="label">Best streak</div><div class="value">{{ player.longest_streak }}</div><div class="hint">days in a row</div></div>
+    </div>
+
+    <!-- You vs them -->
+    <div class="card compare">
+        <i class="fas fa-balance-scale"></i>
+        <span>
+            {% if points_gap > 0 %}
+                <strong>{{ player.username }}</strong> is <strong>{{ points_gap }} point{{ points_gap|pluralize }}</strong> ahead of you
+                {% if my_place %}(you are #{{ my_place }}){% endif %}. Complete tasks to catch up!
+            {% elif points_gap < 0 %}
+                You are <strong>{{ points_gap_abs }} point{{ points_gap_abs|pluralize }}</strong> ahead of <strong>{{ player.username }}</strong>{% if my_place %} (you are #{{ my_place }}){% endif %}. Keep it up!
+            {% else %}
+                You and <strong>{{ player.username }}</strong> have the same number of points.
+            {% endif %}
+        </span>
+    </div>
+{% endif %}
+{% endblock %}

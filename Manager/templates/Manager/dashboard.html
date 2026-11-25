@@ -1,4 +1,4 @@
-{% load static %}
+{% load static streak_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,6 +11,7 @@
 
     <!-- Font Awesome 6 (free) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <link rel="stylesheet" href="{% static 'Manager/css/streak.css' %}" />
 
     <style>
         /* ——— RESET & BASE ——— */
@@ -421,6 +422,12 @@
         }
 
         /* ——— STATS ROW ——— */
+        /* ——— Daily streak card ——— */
+        .streak-stat { display: flex; align-items: center; gap: 14px; }
+        .streak-stat .streak-unit { font-size: .9rem; font-weight: 500; color: var(--text-secondary); }
+        .streak-stat.at-risk { border-color: rgba(251, 191, 36, .35); }
+        .greeting-streak { text-decoration: none; margin-left: 6px; font-size: 1rem; }
+
         .stats-row {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -1034,7 +1041,8 @@
         <!-- Top Bar -->
         <div class="top-bar fade-in">
             <div class="greeting">
-                <h1>Welcome back, <span>{{ request.user.username }}</span> 👋</h1>
+                <h1>Welcome back, <span>{{ request.user.username }}</span> 👋
+                    <a href="{% url 'Manager:profile' %}" class="greeting-streak" title="Your daily streak">{% streak_flame request.user.streak size="sm" at_risk=request.user.streak_at_risk show_number=True %}</a></h1>
                 <p><i class="fas fa-circle"></i> {{ overdue_tasks }} tasks overdue</p>
             </div>
         <div class="actions">
@@ -1089,6 +1097,20 @@
 
         <!-- Stats Row -->
         <div class="stats-row fade-in">
+            {% with streak=request.user.streak %}
+            <div class="stat-item streak-stat{% if request.user.streak_at_risk %} at-risk{% endif %}">
+                <div class="streak-stat-flame">{% streak_flame streak size="md" at_risk=request.user.streak_at_risk %}</div>
+                <div>
+                    <div class="stat-label">Daily Streak</div>
+                    <div class="stat-number">{{ streak }} <span class="streak-unit">day{{ streak|pluralize }}</span></div>
+                    <div class="stat-sub">
+                        {% if not streak %}Complete a task to light it
+                        {% elif request.user.streak_at_risk %}<span style="color:#fbbf24;">Complete a task today to keep it!</span>
+                        {% else %}{{ streak|flame_stage_name }} · best {{ request.user.longest_streak }}{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endwith %}
             <div class="stat-item">
                 <div class="stat-label">Total Tasks</div>
                 <div class="stat-number">{{ total_tasks }}</div>
