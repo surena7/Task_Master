@@ -1,6 +1,13 @@
 {% extends "base.html" %}
+{% load static streak_tags achievement_tags %}
 
-{% block title %}Task Master — Manage Tasks Effortlessly{% endblock title %}
+{% block title %}TaskMaster — Organize, prioritize, achieve{% endblock title %}
+
+{% block extra_head %}
+    {# The real flame and badge styles from the app, used in the "Stay motivated" showcase #}
+    <link rel="stylesheet" href="{% static 'Manager/css/streak.css' %}" />
+    <link rel="stylesheet" href="{% static 'Manager/css/achievements.css' %}" />
+{% endblock extra_head %}
 
 {% block content %}
 
@@ -9,23 +16,27 @@
         <div class="container">
             <div class="hero-content fade-up">
                 <div class="badge fade-up--delay-1">
-                    <i class="fas fa-circle"></i> 1,200+ teams trust us
+                    <i class="fas fa-circle"></i> Free · Works on your phone and computer
                 </div>
                 <h1 class="fade-up--delay-1">
                     Organize, <br /><span class="highlight">Prioritize</span> &amp; <br />Achieve More.
                 </h1>
                 <p class="fade-up--delay-2">
-                    Task Master is the smartest way to manage your daily tasks, collaborate with your team, and track progress — all in one beautiful dashboard.
+                    TaskMaster helps you plan your day, never miss a deadline and stay motivated:
+                    smart priorities, reminders on your devices, daily streaks and achievements, all in one place.
                 </p>
                 <div class="hero-actions fade-up--delay-3">
-                    <a href="{% url "Manager:register" %}" class="btn btn-primary">
+                    <a href="{% url 'Manager:register' %}" class="btn btn-primary">
                         <i class="fas fa-rocket"></i> Get Started Free
+                    </a>
+                    <a href="#how" class="btn btn-outline">
+                        <i class="fas fa-play-circle"></i> See how it works
                     </a>
                 </div>
             </div>
 
             <div class="hero-visual fade-up--delay-4">
-                <div class="hero-card">
+                <div class="hero-card" aria-label="Example of a TaskMaster task list">
                     <div class="card-header">
                         <div class="dot-group">
                             <span class="dot"></span>
@@ -37,94 +48,153 @@
 
                     <div class="task-item">
                         <span class="check done"><i class="fas fa-check"></i></span>
-                        <span class="task-text done">Design homepage mockup</span>
+                        <span class="task-text done">Morning run</span>
                         <span class="task-tag done-tag">Done</span>
                     </div>
 
                     <div class="task-item">
                         <span class="check"><i class="fas fa-check"></i></span>
-                        <span class="task-text">Review team pull requests</span>
+                        <span class="task-text">Submit the project report</span>
                         <span class="task-tag urgent">Urgent</span>
                     </div>
 
                     <div class="task-item">
                         <span class="check"><i class="fas fa-check"></i></span>
-                        <span class="task-text">Prepare Q2 presentation</span>
-                        <span class="task-tag">Medium</span>
+                        <span class="task-text">Call grandma <small class="task-when"><i class="far fa-bell"></i> 9:01 PM</small></span>
+                        <span class="task-tag">Important</span>
                     </div>
 
                     <div class="task-item">
                         <span class="check"><i class="fas fa-check"></i></span>
-                        <span class="task-text">Update project docs</span>
-                        <span class="task-tag">Low</span>
+                        <span class="task-text">Read 20 pages</span>
+                        <span class="task-tag">Daily</span>
+                    </div>
+
+                    <div class="hero-card-foot">
+                        <span>{% streak_flame 5 size="sm" show_number=True %} day streak</span>
+                        <span class="points-chip"><i class="fas fa-star"></i> +5 points per task</span>
                     </div>
                 </div>
+                <p class="hero-hint"><i class="fas fa-hand-pointer"></i> Try ticking a task</p>
             </div>
         </div>
     </section>
 
-    <!-- ====== STATISTICS ====== -->
-    <section class="stats-section">
+    <!-- ====== HOW IT WORKS (replaces the old made-up statistics) ====== -->
+    <section class="how-section" id="how">
         <div class="container">
             <div style="text-align: center;">
-                <span class="section-badge"><i class="fas fa-chart-line"></i> Live Stats</span>
-                <h2 class="section-title">Trusted by thousands</h2>
+                <span class="section-badge"><i class="fas fa-route"></i> How it works</span>
+                <h2 class="section-title">Three simple steps</h2>
                 <p class="section-subtitle" style="margin-left: auto; margin-right: auto;">
-                    Real-time numbers from our growing community.
+                    No setup, no learning curve. A short guided tour shows you around after you sign up.
                 </p>
             </div>
 
-            <div class="stats-grid">
-                <div class="stat-card fade-up--delay-1">
-                    <div class="stat-icon"><i class="fas fa-users"></i></div>
-                    <div class="stat-number" data-target="12450">0</div>
-                    <div class="stat-label">Active Users</div>
-                </div>
-                <div class="stat-card fade-up--delay-2">
-                    <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
-                    <div class="stat-number" data-target="89300">0</div>
-                    <div class="stat-label">Tasks Completed</div>
-                </div>
-                <div class="stat-card fade-up--delay-3">
-                    <div class="stat-icon"><i class="fas fa-building"></i></div>
-                    <div class="stat-number" data-target="1840">0</div>
-                    <div class="stat-label">Teams Using</div>
-                </div>
-                <div class="stat-card fade-up--delay-4">
-                    <div class="stat-icon"><i class="fas fa-star"></i></div>
-                    <div class="stat-number" data-target="4.9">0</div>
-                    <div class="stat-label">Average Rating</div>
-                </div>
-            </div>
+            <ol class="steps">
+                <li class="step fade-up--delay-1">
+                    <span class="step-num">1</span>
+                    <div class="step-icon"><i class="fas fa-plus"></i></div>
+                    <h4>Plan your tasks</h4>
+                    <p>Add a task with a due date and time, a priority and an optional reminder. Make habits repeat daily, weekly or monthly.</p>
+                </li>
+                <li class="step fade-up--delay-2">
+                    <span class="step-num">2</span>
+                    <div class="step-icon"><i class="fas fa-check"></i></div>
+                    <h4>Get them done</h4>
+                    <p>Tick tasks off to earn points. Complete at least one task every day and your streak flame keeps growing.</p>
+                </li>
+                <li class="step fade-up--delay-3">
+                    <span class="step-num">3</span>
+                    <div class="step-icon"><i class="fas fa-trophy"></i></div>
+                    <h4>Level up</h4>
+                    <p>Unlock achievements, set long-term goals and climb the leaderboard as your points add up.</p>
+                </li>
+            </ol>
         </div>
     </section>
 
-    <!-- ====== FEATURES PREVIEW ====== -->
+    <!-- ====== FEATURES (everything listed here is in TaskMaster today) ====== -->
     <section class="features-section">
         <div class="container">
             <div style="text-align: center;">
-                <span class="section-badge"><i class="fas fa-crown"></i> Why Task Master</span>
-                <h2 class="section-title">Built for productivity</h2>
+                <span class="section-badge"><i class="fas fa-crown"></i> Why TaskMaster</span>
+                <h2 class="section-title">Built for focus and motivation</h2>
                 <p class="section-subtitle" style="margin-left: auto; margin-right: auto;">
-                    Everything you need to stay organized and hit your goals.
+                    Everything you need to stay organized and keep going.
                 </p>
             </div>
 
             <div class="features-grid">
-                <div class="feature-card fade-up--delay-1">
-                    <div class="feature-icon"><i class="fas fa-layer-group"></i></div>
-                    <h4>Smart Boards</h4>
-                    <p>Visualize your workflow with drag &amp; drop boards, lists, and cards.</p>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-th-large"></i></div>
+                    <h4>Smart priorities</h4>
+                    <p>Sort tasks by what's urgent and what's important, then filter by day, tag or status to see what matters now.</p>
                 </div>
-                <div class="feature-card fade-up--delay-2">
-                    <div class="feature-icon"><i class="fas fa-bolt"></i></div>
-                    <h4>Real-time Sync</h4>
-                    <p>Collaborate with your team instantly — updates appear in real time.</p>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-bell"></i></div>
+                    <h4>Reminders on your devices</h4>
+                    <p>Get a notification on your phone or computer at the time you choose, down to the exact minute, even when TaskMaster is closed.</p>
                 </div>
-                <div class="feature-card fade-up--delay-3">
-                    <div class="feature-icon"><i class="fas fa-chart-simple"></i></div>
-                    <h4>Insights &amp; Reports</h4>
-                    <p>Track your progress with detailed analytics and productivity reports.</p>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-rotate"></i></div>
+                    <h4>Repeating tasks</h4>
+                    <p>Habits come back on schedule (every day, week, month or year) without you having to add them again.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-bullseye"></i></div>
+                    <h4>Long-term goals</h4>
+                    <p>Keep bigger plans next to your daily tasks and track their progress over weeks and months.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-fire"></i></div>
+                    <h4>Streaks &amp; points</h4>
+                    <p>Earn points for every task you finish and keep a daily streak going. Watch your flame grow day by day.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-award"></i></div>
+                    <h4>Achievements &amp; leaderboard</h4>
+                    <p>Unlock badges from Bronze to Diamond and see how you rank. Visit the top players' profiles for inspiration.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ====== SHOWCASE: the real flames and badges from the app ====== -->
+    <section class="showcase-section">
+        <div class="container">
+            <div style="text-align: center;">
+                <span class="section-badge"><i class="fas fa-fire"></i> Stay motivated</span>
+                <h2 class="section-title">Watch your progress come alive</h2>
+                <p class="section-subtitle" style="margin-left: auto; margin-right: auto;">
+                    Your streak flame changes shape as it grows, and every milestone earns a badge.
+                </p>
+            </div>
+
+            <div class="showcase-grid">
+                <div class="showcase-card">
+                    <h4><i class="fas fa-fire-alt"></i> Your daily streak</h4>
+                    <div class="flame-row">
+                        {% for days in showcase_flames %}
+                        <div class="flame-stage">
+                            {% streak_flame days size="md" %}
+                            <strong>{{ days }} day{{ days|pluralize }}</strong>
+                            <small>{{ days|flame_stage_name }}</small>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="showcase-card">
+                    <h4><i class="fas fa-medal"></i> Achievements in five tiers</h4>
+                    <div class="badge-row">
+                        {% for a in showcase_badges %}
+                        <div class="badge-stage ach-{{ a.tier }}">
+                            {% achievement_badge a size="md" %}
+                            <strong>{{ a.name }}</strong>
+                            <span class="ach-tier">{{ a.tier_name }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
                 </div>
             </div>
         </div>
@@ -134,12 +204,17 @@
     <section class="cta-section">
         <div class="container">
             <div class="cta-box fade-up">
-                <span class="section-badge"><i class="fas fa-sparkles"></i> Join the community</span>
+                <span class="section-badge"><i class="fas fa-seedling"></i> Start today</span>
                 <h2>Ready to master your tasks?</h2>
-                <p>Start for free today — no credit card required. Join thousands of teams already using Task Master.</p>
-                <a href="#" class="btn btn-primary">
-                    <i class="fas fa-user-plus"></i> Create Free Account
-                </a>
+                <p>TaskMaster is free. Create your account in seconds and take the quick tour.</p>
+                <div class="cta-actions">
+                    <a href="{% url 'Manager:register' %}" class="btn btn-primary">
+                        <i class="fas fa-user-plus"></i> Create Free Account
+                    </a>
+                    <a href="{% url 'Manager:login' %}" class="btn btn-outline">
+                        <i class="fas fa-arrow-right-to-bracket"></i> I already have an account
+                    </a>
+                </div>
             </div>
         </div>
     </section>

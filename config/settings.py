@@ -20,13 +20,28 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
+# Development uses the defaults below. In production set these environment variables:
+#   DJANGO_SECRET_KEY      a long random value (never the development key below)
+#   DJANGO_DEBUG=0         turns debug off (and the secure-cookie settings further down on)
+#   DJANGO_ALLOWED_HOSTS   e.g. "taskmaster.example.com,www.taskmaster.example.com"
+
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-dgq7*nwu1$bbb%@#5z@=uip6r1d(%xb@dg(3hbo-9^^yk)l(vu'
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    'django-insecure-dgq7*nwu1$bbb%@#5z@=uip6r1d(%xb@dg(3hbo-9^^yk)l(vu',  # development only
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()]
+
+if not DEBUG:
+    # Production (HTTPS): only send login and form cookies over secure connections.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SSL_REDIRECT", "1") == "1"
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))  # raise once HTTPS works everywhere
 
 
 # Application definition

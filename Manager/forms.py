@@ -19,8 +19,10 @@ class TaskForm(forms.ModelForm):
 
     class Meta:
         model = Task
+        # "finished" is not editable here: completing goes through the check button,
+        # which also awards points, the streak and achievements.
         fields = ["title", "priority", "description", "tags", "due_date", "reminder", "reminder_date",
-                  "start_date", "finished"]
+                  "start_date"]
         labels = {
             "due_date": "Due date & time",
             "reminder_date": "Remind me at",
@@ -33,7 +35,6 @@ class TaskForm(forms.ModelForm):
             "start_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
             "due_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local", "data-dtp-future": ""}, format="%Y-%m-%dT%H:%M"),
             "reminder_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local", "data-reminder-date": "", "data-dtp-future": ""}, format="%Y-%m-%dT%H:%M"),
-            "finished": forms.CheckboxInput(attrs={"class": "form-check"}),
             "tags": forms.SelectMultiple(attrs={"class": "form-select"}),
         }
 
@@ -119,6 +120,19 @@ class TagsForm(forms.ModelForm):
             "color": forms.TextInput(attrs={"class": "form-control", "type": "color"})
         }
 
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        if not name:
+            raise forms.ValidationError("Give the tag a name.")
+        # The database allows one tag per name per user; say so nicely instead of crashing.
+        if self.user and Tag.objects.filter(user=self.user, name__iexact=name).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(f"You already have a tag called '{name}'.")
+        return name
+
 
 class TaskFilterForm(forms.Form):
     FILTER_CHOICES = [
@@ -200,6 +214,13 @@ class GoalForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if user:
             self.fields['tag'].queryset = Tag.objects.filter(user=user)
+
+    def clean(self):
+        cleaned = super().clean()
+        start, due = cleaned.get("start_date"), cleaned.get("due_date")
+        if start and due and due < start:
+            self.add_error("due_date", "The due date can't be before the start date.")
+        return cleaned
 
 
 

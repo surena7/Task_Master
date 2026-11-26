@@ -292,6 +292,7 @@ body {
     position: relative;
     z-index: 2;
     display: flex;
+    flex-direction: column;   /* the "Try ticking a task" hint goes under the card */
     justify-content: center;
     align-items: center;
 }
@@ -403,55 +404,197 @@ body {
     color: #6ee7b7;
 }
 
-/* ——— STATS ——— */
-.stats-section {
+/* ——— HOW IT WORKS ——— */
+.how-section {
     position: relative;
     z-index: 1;
     padding: 60px 0 80px;
+    scroll-margin-top: 80px;
 }
-.stats-grid {
+.steps {
+    list-style: none;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 30px;
-    margin-top: 40px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+    margin-top: 44px;
+    position: relative;
+    counter-reset: none;
 }
-.stat-card {
+/* the line that connects the three steps */
+.steps::before {
+    content: "";
+    position: absolute;
+    top: 46px;
+    left: 16%;
+    right: 16%;
+    height: 2px;
+    background: linear-gradient(90deg, rgba(124, 109, 240, .0), rgba(124, 109, 240, .55), rgba(110, 231, 183, .55), rgba(110, 231, 183, .0));
+}
+.step {
+    position: relative;
     background: var(--bg-glass);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid var(--border-glass);
     border-radius: var(--radius-md);
-    padding: 32px 24px;
+    padding: 30px 26px 26px;
     text-align: center;
     transition: var(--transition);
 }
-.stat-card:hover {
+.step:hover {
     transform: translateY(-6px);
-    border-color: rgba(124, 109, 240, 0.2);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    border-color: rgba(124, 109, 240, 0.25);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25);
 }
-.stat-card .stat-icon {
-    font-size: 2rem;
-    margin-bottom: 12px;
-    background: var(--accent-gradient);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-.stat-card .stat-number {
-    font-size: 2.8rem;
+.step .step-num {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    font-size: 2.6rem;
     font-weight: 800;
-    line-height: 1.2;
-    background: var(--accent-gradient);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    line-height: 1;
+    color: rgba(255, 255, 255, 0.05);
 }
-.stat-card .stat-label {
+.step .step-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: #fff;
+    background: var(--accent-gradient);
+    box-shadow: var(--shadow-glow);
+    position: relative;
+}
+.step h4 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+.step p {
     color: var(--text-secondary);
     font-size: 0.95rem;
-    margin-top: 4px;
-    font-weight: 500;
+}
+
+/* ——— SHOWCASE (real flames + badges) ——— */
+.showcase-section {
+    position: relative;
+    z-index: 1;
+    padding: 20px 0 80px;
+}
+.showcase-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin-top: 40px;
+}
+.showcase-card {
+    background: radial-gradient(circle at 15% 0%, rgba(124, 109, 240, .16), transparent 55%), var(--bg-glass);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-lg);
+    padding: 28px 26px;
+}
+.showcase-card h4 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-bottom: 22px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.showcase-card h4 i { color: var(--accent-2); }
+.flame-row, .badge-row {
+    display: grid;
+    gap: 14px 8px;
+    align-items: end;
+}
+.flame-row { grid-template-columns: repeat(6, 1fr); }
+.badge-row { grid-template-columns: repeat(5, 1fr); }
+.flame-stage, .badge-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+}
+.flame-stage strong, .badge-stage strong {
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.flame-stage small {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+.badge-stage .ach-tier { font-size: 0.58rem; }
+
+/* ——— Hero extras ——— */
+.hero-card .task-item .task-when {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 8px;
+    font-size: 0.75rem;
+    color: var(--accent-2);
+}
+.hero-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-glass);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+.hero-card-foot > span { display: inline-flex; align-items: center; gap: 6px; }
+.points-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(110, 231, 183, 0.12);
+    color: #6ee7b7;
+    font-weight: 600;
+}
+.hero-hint {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+.hero-actions .btn-outline i, .cta-actions .btn-outline i { margin-right: 4px; }
+.cta-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.footer .footer-links {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+.footer .footer-links a {
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: color 0.2s;
+}
+.footer .footer-links a:hover { color: var(--accent-2); }
+
+@media (max-width: 992px) {
+    .showcase-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+    .steps { grid-template-columns: 1fr; }
+    .steps::before { top: 0; bottom: 0; left: 50%; right: auto; width: 2px; height: auto;
+        background: linear-gradient(180deg, rgba(124, 109, 240, .0), rgba(124, 109, 240, .45), rgba(110, 231, 183, .0)); }
+    .flame-row { grid-template-columns: repeat(3, 1fr); }
+    .badge-row { grid-template-columns: repeat(3, 1fr); }
 }
 
 /* ——— FEATURES (preview) ——— */
@@ -589,9 +732,6 @@ body {
     .hero-card {
         max-width: 100%;
     }
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
 }
 
 @media (max-width: 600px) {
@@ -609,13 +749,6 @@ body {
     }
     .hero-content h1 {
         font-size: 2.2rem;
-    }
-    .stats-grid {
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-    }
-    .stat-card .stat-number {
-        font-size: 2rem;
     }
     .cta-box {
         padding: 40px 20px;

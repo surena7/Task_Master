@@ -148,6 +148,7 @@ class TaskListView(LoginRequiredMixin, ListView):
             context["task_form"] = self._task_form
         else:
             context["task_form"] = TaskForm(user=user)
+        context["edit_task"] = None   # set below when editing
 
         if edit_pk and not hasattr(self, '_task_form'):
             try:
@@ -315,30 +316,37 @@ def complete_task(request, pk):
 
     if request.method == "POST":
         if not task.finished:
+            # The daily visit bonus also counts when the first thing you do today is completing a task
+            # (task_score() starts a new day too, which used to swallow this bonus).
+            visit_bonus = request.user.daily_login_reward()
+            if visit_bonus:
+                messages.info(request, f"Here is your daily login reward: {visit_bonus} points!")
+
+            first_time = not task.points_counted
             task.finished = True
             task.completed_at = timezone.now()
+            task.points_counted = True
             task.save()
-            earned , bonus , today_count = request.user.task_score()
-            if earned > 0 and bonus > 0 :
-                messages.success(request , f'''You have earned:
-                                    5 points for this task,
-                                    and a 10-point bonus for completing 3 tasks.
-                                    Today's completed tasks : {today_count}
-                                    ''')                        
-            elif earned > 0 :
-                messages.success(request , f"You earned 5 points for completing this task. You have completed {today_count} tasks today!")
-            else :
-                messages.info(request , f"You completed the task! Your daily limit is 50 points (10 tasks). After that you won't earn points for completing tasks, but you can still complete them. You have done {today_count} tasks today.")
+            if not first_time:
+                # Completed, restored and completed again: no second round of points.
+                messages.info(request, f"'{task.title}' is completed again. Its points were already counted the first time.")
+            else:
+                earned , bonus , today_count = request.user.task_score()
+                if earned > 0 and bonus > 0 :
+                    messages.success(request , f"You earned 5 points for this task and a 10-point bonus for completing 3 tasks today! Tasks completed today: {today_count}.")
+                elif earned > 0 :
+                    messages.success(request , f"You earned 5 points for completing this task. You have completed {today_count} tasks today!")
+                else :
+                    messages.info(request , f"You completed the task! Your daily limit is 50 points (10 tasks). After that you won't earn points for completing tasks, but you can still complete them. You have done {today_count} tasks today.")
 
-            # Daily streak: the first completed task of the day keeps the flame burning.
-            if request.user.record_streak_day():
-                days = request.user.current_streak
-                if days == 1:
-                    messages.success(request, "🔥 You lit your streak flame! Complete a task tomorrow to grow it.")
-                else:
-                    messages.success(request, f"🔥 {days}-day streak! Keep it going tomorrow.")
-        
-            
+                # Daily streak: the first completed task of the day keeps the flame burning.
+                if request.user.record_streak_day():
+                    days = request.user.current_streak
+                    if days == 1:
+                        messages.success(request, "🔥 You lit your streak flame! Complete a task tomorrow to grow it.")
+                    else:
+                        messages.success(request, f"🔥 {days}-day streak! Keep it going tomorrow.")
+
             if task.recurring_series_id:
                 # The next occurrence is NOT created now; it appears on its scheduled day.
                 messages.info(request, f"🔁 '{task.title}' is a recurring task. " + next_occurrence_text(task.recurring_series)
@@ -357,6 +365,7 @@ def restore_task(request, pk):
     if request.method == "POST":
         if task.finished:
             task.finished = False
+            task.completed_at = None
             task.save()
             messages.success(request, f"Task '{task.title}' restored!")
         else:
@@ -373,7 +382,16 @@ class AddTagView(LoginRequiredMixin , CreateView) :
     form_class = TagsForm
     template_name = "Manager/dashboard.html"
     success_url = reverse_lazy("Manager:dashboard")
-    
+
+    def get(self, request, *args, **kwargs):
+        # The tag form lives in a window on the dashboard.
+        return redirect(f"{reverse_lazy('Manager:dashboard')}?show_tag_form=1")
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user   # for the "you already have this tag" check
+        return kwargs
+
     def form_valid(self , form) :
         form.instance.user = self.request.user
         name = form.cleaned_data.get("name")
@@ -382,26 +400,28 @@ class AddTagView(LoginRequiredMixin , CreateView) :
         return HttpResponseRedirect(f"{reverse_lazy('Manager:dashboard')}")
     
     def form_invalid(self , form) :
-        messages.error(self.request , "Tag creation process failed!")
-        for field , errors in form.errors.items() :
+        for errors in form.errors.values() :
             for error in errors :
-                messages.error(self.request , f"{field} : {error}")
+                messages.error(self.request , str(error))
         return HttpResponseRedirect(f"{reverse_lazy('Manager:dashboard')}?show_tag_form=1")
             
 
 
 
 class TagDeleteView(LoginRequiredMixin , DeleteView) :
-    modle = Tag
+    model = Tag
     success_url = reverse_lazy("Manager:dashboard")
-    
+    http_method_names = ["post"]   # deleted from the dashboard's button; there is no confirmation page
+
     def get_queryset(self) :
         return Tag.objects.filter(user=self.request.user)
-    
-    def delete(self , request , *args , **kwargs) : 
-        tag = self.get_object()
-        name = tag.name
-        messages.success(request , f"Tag '{name}' was deleted successfully!")
+
+    def form_valid(self, form):
+        # Django 4+ DeleteView calls form_valid() on POST, not delete().
+        name = self.object.name
+        response = super().form_valid(form)
+        messages.success(self.request , f"Tag '{name}' was deleted. Tasks that used it keep everything else.")
+        return response
         
         
 
@@ -412,6 +432,16 @@ class GoalListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         return Goal.objects.filter(user=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        # The stat cards on the Goals page (they always showed 0 before).
+        from django.db.models import Avg
+        context = super().get_context_data(**kwargs)
+        goals = self.get_queryset()
+        context["completed_goals"] = goals.filter(status="completed").count()
+        context["in_progress_goals"] = goals.filter(status="in_progress").count()
+        context["avg_progress"] = round(goals.aggregate(p=Avg("progress_percentage"))["p"] or 0)
+        return context
 
 
 class GoalCreateView(LoginRequiredMixin, CreateView):
@@ -458,9 +488,11 @@ class GoalDeleteView(LoginRequiredMixin, DeleteView):
     def get_queryset(self):
         return Goal.objects.filter(user=self.request.user)
 
-    def delete(self, request, *args, **kwargs):
-        messages.success(request, 'Goal deleted successfully.')
-        return super().delete(request, *args, **kwargs)
+    def form_valid(self, form):
+        # Django 4+ DeleteView calls form_valid() on POST, not delete().
+        response = super().form_valid(form)
+        messages.success(self.request, 'Goal deleted successfully.')
+        return response
     
     
 

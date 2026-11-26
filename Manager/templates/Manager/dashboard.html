@@ -1359,7 +1359,7 @@
             </div>
             <form method="post" action="{% url 'Manager:dashboard' %}">
                 {% csrf_token %}
-                <input type="hidden" name="task_id" value="{{ edit_task.pk|default:'' }}">
+                <input type="hidden" name="task_id" value="{% if edit_task %}{{ edit_task.pk }}{% endif %}">
 
                 {% if task_form.non_field_errors %}
                     <ul class="errorlist">{% for error in task_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>

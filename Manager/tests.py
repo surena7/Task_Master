@@ -1437,3 +1437,94 @@ class DjangoAdminThemeTests(TestCase):
     def test_non_staff_cannot_open_admin(self):
         self.client.force_login(self.member)
         self.assertEqual(self.client.get("/admin/").status_code, 302)
+
+
+@FAST_HASHER
+class AuditRegressionTests(TestCase):
+    """Bugs found in the full project check; each test keeps one of them fixed."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="audit@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+
+    def task(self, **kw):
+        return Task.objects.create(user=self.user, title=kw.pop("title", "T"), due_date=timezone.now() + timedelta(days=1), **kw)
+
+    def test_duplicate_tag_name_is_a_friendly_error_not_a_crash(self):
+        self.client.post(reverse("Manager:add_tag"), {"name": "Work", "color": "#ff0000"})
+        resp = self.client.post(reverse("Manager:add_tag"), {"name": "work", "color": "#00ff00"}, follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "You already have a tag called")
+        self.assertEqual(Tag.objects.filter(user=self.user).count(), 1)
+
+    def test_tag_delete_shows_message_and_rejects_get(self):
+        tag = Tag.objects.create(user=self.user, name="x")
+        self.assertEqual(self.client.get(reverse("Manager:tag_delete", args=[tag.pk])).status_code, 405)  # was a 500
+        resp = self.client.post(reverse("Manager:tag_delete", args=[tag.pk]), follow=True)
+        self.assertFalse(Tag.objects.filter(pk=tag.pk).exists())
+        self.assertContains(resp, "was deleted")
+
+    def test_add_tag_page_redirects_to_the_dashboard_form(self):
+        self.assertRedirects(self.client.get(reverse("Manager:add_tag")), reverse("Manager:dashboard") + "?show_tag_form=1",
+                             fetch_redirect_response=False)
+
+    def test_restore_and_complete_again_does_not_farm_points(self):
+        t = self.task()
+        self.client.post(reverse("Manager:complete_task", args=[t.pk]))
+        self.user.refresh_from_db()
+        first = (self.user.scores, self.user.total_completed_tasks, self.user.TCTC)
+        self.client.post(reverse("Manager:restore_task", args=[t.pk]))
+        t.refresh_from_db()
+        self.assertIsNone(t.completed_at)                    # restore clears the old completion time
+        resp = self.client.post(reverse("Manager:complete_task", args=[t.pk]), follow=True)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.scores, self.user.total_completed_tasks, self.user.TCTC), first)
+        self.assertContains(resp, "already counted")
+
+    def test_edit_form_cannot_mark_a_task_finished(self):
+        t = self.task()
+        due = timezone.localtime(t.due_date).strftime("%Y-%m-%dT%H:%M")
+        self.client.post(reverse("Manager:dashboard"), {"task_id": t.pk, "title": "T", "priority": "3", "due_date": due,
+                                                        "reminder": "none", "finished": "on"})
+        t.refresh_from_db()
+        self.assertFalse(t.finished)   # completing goes through the check button (points, streak, achievements)
+        from .forms import TaskForm
+        self.assertNotIn("finished", TaskForm().fields)
+
+    def test_visit_bonus_not_lost_when_completing_first_thing_in_the_day(self):
+        t = self.task()
+        self.client.post(reverse("Manager:complete_task", args=[t.pk]))   # before opening the dashboard today
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.scores, 10)   # +5 visit bonus, +5 for the task
+        self.client.get(reverse("Manager:dashboard"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.scores, 10)   # and the bonus isn't given twice
+
+    def test_goal_delete_shows_message(self):
+        g = Goal.objects.create(user=self.user, title="G")
+        resp = self.client.post(reverse("Manager:goal_delete", args=[g.pk]), follow=True)
+        self.assertFalse(Goal.objects.filter(pk=g.pk).exists())
+        self.assertContains(resp, "Goal deleted successfully.")
+
+    def test_goal_cannot_end_before_it_starts(self):
+        resp = self.client.post(reverse("Manager:goal_create"), {
+            "title": "Backwards", "status": "pending", "priority": 2, "progress_percentage": 0,
+            "start_date": "2027-05-10", "due_date": "2027-05-01"})
+        self.assertContains(resp, "can&#x27;t be before the start date")
+        self.assertFalse(Goal.objects.exists())
+
+    def test_goal_page_statistics(self):
+        Goal.objects.create(user=self.user, title="A", status="completed", progress_percentage=100)
+        Goal.objects.create(user=self.user, title="B", status="in_progress", progress_percentage=50)
+        Goal.objects.create(user=self.user, title="C", status="pending", progress_percentage=0)
+        ctx = self.client.get(reverse("Manager:goallist")).context
+        self.assertEqual((ctx["completed_goals"], ctx["in_progress_goals"], ctx["avg_progress"]), (1, 1, 50))
+
+    def test_already_finished_tasks_were_marked_as_counted(self):
+        import importlib
+        from django.apps import apps as real_apps
+        t = self.task(finished=True)
+        Task.objects.filter(pk=t.pk).update(points_counted=False)
+        importlib.import_module("Manager.migrations.0012_task_points_counted").mark_finished_tasks_as_counted(real_apps, None)
+        t.refresh_from_db()
+        self.assertTrue(t.points_counted)

@@ -49,6 +49,8 @@ class Task(models.Model):
     description = models.TextField(blank=True)
     tags = models.ManyToManyField(Tag, blank=True, related_name="tasks")
     finished = models.BooleanField(default=False)
+    # True once completing this task has earned points (so restore + complete can't farm points).
+    points_counted = models.BooleanField(default=False)
     due_date = models.DateTimeField(db_index=True, verbose_name="Due Date")
     start_date = models.DateTimeField(null=True, blank=True)
     reminder_enabled = models.BooleanField(default=False)
