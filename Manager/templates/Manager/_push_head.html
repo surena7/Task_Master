@@ -1,4 +1,4 @@
-{% load static %}{# Device notifications + installable app. Include inside <head>. #}
+{% load static %}{% load static_version %}{# Device notifications + installable app. Include inside <head>. #}
     <link rel="manifest" href="{% url 'web_manifest' %}" />
     <meta name="theme-color" content="#0b0e1a" />
     <link rel="apple-touch-icon" href="{% static 'Manager/img/apple-touch-icon.png' %}" />
@@ -8,7 +8,7 @@
           data-subscribe-url="{% url 'Manager:push_subscribe' %}"
           data-unsubscribe-url="{% url 'Manager:push_unsubscribe' %}"
           data-test-url="{% url 'Manager:push_test' %}" />
-    <script src="{% static 'Manager/js/push.js' %}" defer></script>
+    <script src="{% static_v 'Manager/js/push.js' %}" defer></script>
     <style>
         .push-status { display: flex; gap: 10px; align-items: flex-start; font-size: .86rem; line-height: 1.5; }
         .push-status i { margin-top: 3px; }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load static %}
+{% load static %}{% load static_version %}
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
@@ -13,7 +13,7 @@
 
     <!-- Font Awesome 6 (free) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
-    <link rel="stylesheet" href="{% static "web/css/base.css" %}">
+    <link rel="stylesheet" href="{% static_v 'web/css/base.css' %}">
     <link rel="icon" type="image/png" href="{% static 'Manager/img/icon-192.png' %}" />
     {% block extra_head %}{% endblock extra_head %}
 </head>
@@ -57,7 +57,7 @@
     </footer>
 
     <!-- ====== JAVASCRIPT ====== -->
-    <script src="{% static "web/js/base.js" %}"></script>
+    <script src="{% static_v 'web/js/base.js' %}"></script>
 
 </body>
 </html>

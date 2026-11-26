@@ -1,5 +1,5 @@
-{% load static %}{% if tour_config %}{# Guided tour for new users (include before </body>) #}
-    <link rel="stylesheet" href="{% static 'Manager/css/tour.css' %}" />
+{% load static %}{% load static_version %}{% if tour_config %}{# Guided tour for new users (include before </body>) #}
+    <link rel="stylesheet" href="{% static_v 'Manager/css/tour.css' %}" />
     {{ tour_config|json_script:"tm-tour-config" }}
-    <script src="{% static 'Manager/js/tour.js' %}"></script>
+    <script src="{% static_v 'Manager/js/tour.js' %}"></script>
 {% endif %}

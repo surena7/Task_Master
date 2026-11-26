@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-{% load static %}
+{% load static %}{% load static_version %}
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Task Master · Login</title>
 
-    <link rel="stylesheet" href="{% static "Manager/css/login_signup.css" %}">
+    <link rel="stylesheet" href="{% static_v 'Manager/css/login_signup.css' %}">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -83,7 +83,7 @@
 
     </div>
 
-    <script src="{% static 'Manager/js/login.js' %}"></script>
+    <script src="{% static_v 'Manager/js/login.js' %}"></script>
 
 </body>
 </html>

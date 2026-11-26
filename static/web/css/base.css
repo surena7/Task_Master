@@ -509,8 +509,15 @@ body {
 .flame-row, .badge-row {
     display: grid;
     gap: 14px 8px;
-    align-items: end;
+    align-items: start;         /* icons share one top line, even when a name wraps */
 }
+/* Flames get the same 64px icon box as the badges, so both rows have the same height */
+.flame-stage .streak-flame {
+    height: 64px;
+    align-items: flex-end;
+    justify-content: center;
+}
+.flame-stage .streak-flame .flame-svg { width: 40px; height: 52px; }
 .flame-row { grid-template-columns: repeat(6, 1fr); }
 .badge-row { grid-template-columns: repeat(5, 1fr); }
 .flame-stage, .badge-stage {
@@ -588,6 +595,10 @@ body {
 
 @media (max-width: 992px) {
     .showcase-grid { grid-template-columns: 1fr; }
+    .features-grid { grid-template-columns: repeat(2, 1fr); }   /* 2 + 2 + 2 */
+}
+@media (max-width: 600px) {
+    .features-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
     .steps { grid-template-columns: 1fr; }
@@ -605,7 +616,8 @@ body {
 }
 .features-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    /* 6 cards: 3 + 3 on wide screens (auto-fit gave an unbalanced 4 + 2) */
+    grid-template-columns: repeat(3, 1fr);
     gap: 28px;
     margin-top: 40px;
 }

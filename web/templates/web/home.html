@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% load static streak_tags achievement_tags %}
+{% load static streak_tags achievement_tags %}{% load static_version %}
 
 {% block title %}TaskMaster — Organize, prioritize, achieve{% endblock title %}
 
 {% block extra_head %}
     {# The real flame and badge styles from the app, used in the "Stay motivated" showcase #}
-    <link rel="stylesheet" href="{% static 'Manager/css/streak.css' %}" />
-    <link rel="stylesheet" href="{% static 'Manager/css/achievements.css' %}" />
+    <link rel="stylesheet" href="{% static_v 'Manager/css/streak.css' %}" />
+    <link rel="stylesheet" href="{% static_v 'Manager/css/achievements.css' %}" />
 {% endblock extra_head %}
 
 {% block content %}

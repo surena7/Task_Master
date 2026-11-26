@@ -39,5 +39,7 @@ urlpatterns = [
 
 
 
-urlpatterns+=static(settings.STATIC_URL,document_root=settings.STATIC_ROOT)
+# Static files are served by runserver's staticfiles app in development (and by the
+# web server in production). The old static(STATIC_URL, document_root=STATIC_ROOT)
+# line was removed: STATIC_ROOT isn't set, so that route crashed when it was reached.
 urlpatterns+=static(settings.MEDIA_URL,document_root=settings.MEDIA_ROOT)
