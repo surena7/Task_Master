@@ -7,12 +7,53 @@
     <title>Task Master · {{ task.title }}</title>
 
     <link rel="stylesheet" href="{% static_v 'Manager/css/detail.css' %}">
+    <script src="{% static_v 'Manager/js/task-timer.js' %}" defer></script>
 
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
 
     <!-- Font Awesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
+    <script src="{% static_v 'Manager/js/confirm-dialog.js' %}" defer></script>
+    <style>
+        /* Messages after logging time etc. */
+        .detail-messages { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+        .detail-message { padding: 10px 14px; border-radius: 12px; font-size: .88rem; background: rgba(124,109,240,.12);
+                          border: 1px solid rgba(124,109,240,.35); color: var(--text-primary); }
+        .detail-message.success { background: rgba(52,211,153,.10); border-color: rgba(52,211,153,.35); }
+        .detail-message.error { background: rgba(248,113,113,.10); border-color: rgba(248,113,113,.35); color: #fca5a5; }
+
+        /* Time block */
+        .time-box { display: flex; flex-direction: column; gap: 10px; }
+        .time-figures { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+        .time-figures a { color: var(--accent-2); }
+        .time-sep { color: var(--text-muted); }
+        .time-bar { height: 8px; border-radius: 8px; background: rgba(255,255,255,.07); overflow: hidden; max-width: 420px; }
+        .time-bar span { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #7c6df0, #5eead4); }
+        .time-bar.over span { background: linear-gradient(90deg, #fb923c, #f87171); }
+        .time-note { color: #fb923c; font-size: .8rem; }
+        .time-log { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .time-log-label { color: var(--text-muted); font-size: .82rem; margin-right: 2px; }
+        .time-log input { width: 110px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border-glass);
+                          background: rgba(255,255,255,.04); color: var(--text-primary); font: inherit; font-size: .85rem; outline: none; }
+        .time-log input:focus { border-color: var(--accent-1, #7c6df0); }
+        .btn.btn-sm { padding: 6px 12px; font-size: .8rem; }
+        .btn.btn-link { background: none; border-color: transparent; color: var(--text-muted); }
+        .btn.btn-start { border-color: rgba(110,231,183,.45); color: #6ee7b7; }
+        .btn.btn-stop { background: rgba(248,113,113,.12); border-color: rgba(248,113,113,.4); color: #f87171; }
+        .stopwatch { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 600;
+                     font-variant-numeric: tabular-nums; background: rgba(110,231,183,.14); color: #6ee7b7; border: 1px solid rgba(110,231,183,.4); }
+
+        /* Subtasks */
+        .subtask-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+        .subtask-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .subtask-list li i { color: var(--text-muted); }
+        .subtask-list li.done i { color: var(--accent-3, #34d399); }
+        .subtask-list li.done a { text-decoration: line-through; opacity: .7; }
+        .subtask-list a { color: var(--accent-2); text-decoration: none; }
+        .subtask-list small { color: var(--text-muted); font-size: .75rem; }
+    </style>
 </head>
 <body>
 
@@ -22,6 +63,14 @@
 
     <!-- ====== DETAIL CONTAINER ====== -->
     <div class="detail-container">
+
+        {% if messages %}
+        <div class="detail-messages">
+            {% for message in messages %}
+            <div class="detail-message {{ message.tags }}" role="status">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
 
         <!-- Header -->
         <header class="detail-header">
@@ -36,7 +85,7 @@
                 <a href="{% url 'Manager:task_edit' task.pk %}" class="btn btn-primary">
                     <i class="fas fa-pen"></i> Edit
                 </a>
-                <form method="post" action="{% url 'Manager:task_delete' task.pk %}" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this task?');">
+                <form method="post" action="{% url 'Manager:task_delete' task.pk %}" style="display:inline;" data-confirm-title="Delete this task?" data-confirm-item="{{ task.title }}" data-confirm="{% if subtasks %}Its subtasks are kept as normal tasks. {% endif %}{% if task.recurring_series_id %}The repeat schedule is kept, so it still comes back on its next day. {% endif %}This can't be undone.">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">
                         <i class="fas fa-trash"></i> Delete
@@ -88,9 +137,7 @@
                 <div class="field-group">
                     <span class="label">Priority</span>
                     <span class="value">
-                        <span class="priority-icon">
-                            {% if task.priority == "5" %}⚡{% elif task.priority == "4" %}📌{% elif task.priority == "2" %}⏰{% elif task.priority == "1" %}📋{% else %}🗂️{% endif %}
-                        </span>
+                        {# The label already starts with its emoji #}
                         {{ task.get_priority_display }}
                     </span>
                 </div>
@@ -122,24 +169,57 @@
                     </span>
                 </div>
 
-                <!-- Estimated Minutes -->
-                <div class="field-group">
-                    <span class="label">Estimated Time</span>
-                    <span class="value">
+                <!-- Time: estimate vs. time spent, with quick buttons to log time -->
+                <div class="field-group full-width" id="time">
+                    <span class="label">Time</span>
+                    <div class="value time-box">
+                        <div class="time-figures">
+                            <span><strong>{{ task.spent_display }}</strong> spent</span>
+                            <span class="time-sep">·</span>
+                            {% if task.estimated_minutes %}
+                                <span>estimated <strong>{{ task.estimated_display }}</strong></span>
+                            {% else %}
+                                <span style="color:var(--text-muted);">no estimate (<a href="{% url 'Manager:task_edit' task.pk %}">add one</a>)</span>
+                            {% endif %}
+                        </div>
                         {% if task.estimated_minutes %}
-                            {{ task.estimated_minutes }} min
-                        {% else %}
-                            <span style="color:var(--text-muted);">Not specified</span>
+                        <div class="time-bar {% if task.over_estimate %}over{% endif %}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ task.time_progress }}">
+                            <span style="width:{{ task.time_progress }}%;"></span>
+                        </div>
+                        {% if task.over_estimate %}<div class="time-note"><i class="fas fa-exclamation-triangle"></i> Over the estimate</div>{% endif %}
                         {% endif %}
-                    </span>
-                </div>
 
-                <!-- Spent Minutes -->
-                <div class="field-group">
-                    <span class="label">Time Spent</span>
-                    <span class="value">
-                        {{ task.spent_minutes }} min
-                    </span>
+                        {% if task.timer_running or not task.finished %}
+                        <form method="post" action="{% url 'Manager:task_timer' task.pk %}" class="time-log">
+                            {% csrf_token %}
+                            {% if task.timer_running %}
+                                <span class="stopwatch running" data-started="{{ task.timer_started_at|date:'c' }}" data-spent="{{ task.spent_minutes }}">
+                                    <i class="fas fa-stopwatch"></i> <span data-timer-live>0:00</span> running
+                                </span>
+                                <button type="submit" class="btn btn-sm btn-stop"><i class="fas fa-stop"></i> Stop &amp; save</button>
+                            {% else %}
+                                <button type="submit" class="btn btn-sm btn-start"><i class="fas fa-play"></i> Start stopwatch</button>
+                                <span class="time-log-label">or</span>
+                            {% endif %}
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'Manager:log_time' task.pk %}" class="time-log">
+                            {% csrf_token %}
+                            <span class="time-log-label">Log time:</span>
+                            <button type="submit" name="minutes" value="15" class="btn btn-sm">+15 min</button>
+                            <button type="submit" name="minutes" value="30" class="btn btn-sm">+30 min</button>
+                            <button type="submit" name="minutes" value="60" class="btn btn-sm">+1 h</button>
+                        </form>
+                        <form method="post" action="{% url 'Manager:log_time' task.pk %}" class="time-log">
+                            {% csrf_token %}
+                            <input type="number" name="minutes" min="1" max="1440" placeholder="Minutes" aria-label="Minutes to log" required>
+                            <button type="submit" class="btn btn-sm"><i class="fas fa-plus"></i> Add</button>
+                            {% if task.spent_minutes %}
+                            <button type="submit" name="reset" value="1" class="btn btn-sm btn-link" formnovalidate
+                                    data-confirm-title="Reset time spent?" data-confirm-ok="Reset to 0" data-confirm-tone="warning" data-confirm="The {{ task.spent_display }} logged on this task will be set back to 0.">Reset</button>
+                            {% endif %}
+                        </form>
+                    </div>
                 </div>
 
                 <!-- Reminder -->
@@ -195,20 +275,30 @@
                 </div>
                 {% endif %}
 
-                <!-- Sub-tasks (child tasks) -->
-                {% if task.child_task.all %}
+                <!-- Subtasks (child tasks) -->
                 <div class="field-group full-width">
-                    <span class="label">Sub-tasks</span>
-                    <span class="value">
-                        {% for child in task.child_task.all %}
-                            <a href="{% url 'Manager:task_detail' child.pk %}" style="color:var(--accent-2); text-decoration:none; display:inline-block; margin-right:12px;">
-                                <i class="fas fa-chevron-right"></i> {{ child.title }}
-                                {% if child.finished %}<span style="color:var(--accent-3);">✓</span>{% endif %}
-                            </a>
-                        {% endfor %}
-                    </span>
+                    <span class="label">Subtasks{% if subtasks %} ({{ subtasks|length }}){% endif %}</span>
+                    <div class="value">
+                        {% if subtasks %}
+                        <ul class="subtask-list">
+                            {% for child in subtasks %}
+                            <li class="{% if child.finished %}done{% endif %}">
+                                <i class="{% if child.finished %}fas fa-check-circle{% else %}far fa-circle{% endif %}"></i>
+                                <a href="{% url 'Manager:task_detail' child.pk %}">{{ child.title }}</a>
+                                <small>due {{ child.due_date|date:"M d · g:i A" }}</small>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                            <span style="color:var(--text-muted);">No subtasks. Break a big task into smaller steps.</span>
+                        {% endif %}
+                        {% if not task.finished %}
+                        <div style="margin-top:10px;">
+                            <a href="{% url 'Manager:dashboard' %}?show_form=1&parent={{ task.pk }}" class="btn btn-sm"><i class="fas fa-plus"></i> Add subtask</a>
+                        </div>
+                        {% endif %}
+                    </div>
                 </div>
-                {% endif %}
 
             </div>
 

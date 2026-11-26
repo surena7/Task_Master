@@ -202,7 +202,7 @@
                     <li>
                         <span><i class="fas {% if d.is_phone %}fa-mobile-alt{% else %}fa-desktop{% endif %}" style="color:var(--accent-2);width:18px;"></i> {{ d.device_name }}
                             <span class="when">· added {{ d.created_at|date:"M d, Y" }}</span></span>
-                        <form method="post" action="{% url 'Manager:push_remove_device' d.pk %}" onsubmit="return confirm('Stop sending reminders to {{ d.device_name|escapejs }}?');">
+                        <form method="post" action="{% url 'Manager:push_remove_device' d.pk %}" data-confirm-title="Remove this device?" data-confirm-item="{{ d.device_name }}" data-confirm-ok="Remove" data-confirm="Reminders will no longer be sent to this device. You can turn them on again from it later.">
                             {% csrf_token %}
                             <button type="submit" class="btn" style="padding:4px 10px;font-size:.75rem;" title="Remove this device"><i class="fas fa-times"></i></button>
                         </form>
@@ -235,7 +235,7 @@
             <h3><i class="fas fa-at"></i> Username</h3>
             {% if me.can_change_username %}
                 <p class="lead">Your username is <strong>{{ me.username }}</strong>. It's shown on the leaderboard. <strong>You can change it only once</strong>, so choose carefully.</p>
-                <form method="post" onsubmit="return confirm('Change your username? You can only do this once.');">
+                <form method="post" data-confirm-title="Change your username?" data-confirm-ok="Change it" data-confirm-tone="warning" data-confirm="You can only change your username once, so make sure it's the one you want.">
                     {% csrf_token %}<input type="hidden" name="form" value="username" />
                     <label>New username{{ form.username }}{{ form.username.errors }}</label>
                     <div class="help" style="margin-top:0;">3–30 characters: letters, numbers, dots, underscores and hyphens.</div>
@@ -288,7 +288,7 @@
                     <span>You are the only superuser. Make someone else a superuser in the Control Panel before deleting your account.</span></div>
             {% else %}
                 <p class="lead">Permanently deletes your account with all your tasks, goals, tags and points. <strong>This cannot be undone.</strong></p>
-                <form method="post" onsubmit="return confirm('Delete your account and everything in it forever?');">
+                <form method="post" data-confirm-title="Delete your account?" data-confirm-item="{{ me.username }} · {{ me.email }}" data-confirm-ok="Delete my account" data-confirm="Your account and all your tasks, goals, tags, achievements and points are deleted forever. This can't be undone.">
                     {% csrf_token %}<input type="hidden" name="form" value="delete" />
                     <label>Your password{{ form.password }}{{ form.password.errors }}</label>
                     <div class="actions"><button type="submit" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Delete my account</button></div>

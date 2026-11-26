@@ -82,7 +82,7 @@
                             <form method="post" action="{% url 'Manager:announcement_toggle' ann.pk %}">{% csrf_token %}
                                 <button class="btn" type="submit" style="padding:5px 10px;font-size:.75rem;">{% if ann.is_active %}<i class="fas fa-eye-slash"></i> Hide{% else %}<i class="fas fa-eye"></i> Show{% endif %}</button>
                             </form>
-                            <form method="post" action="{% url 'Manager:announcement_delete' ann.pk %}" onsubmit="return confirm('Delete this announcement?');">{% csrf_token %}
+                            <form method="post" action="{% url 'Manager:announcement_delete' ann.pk %}" data-confirm-title="Delete announcement?" data-confirm-item="{{ ann.message|truncatechars:120 }}" data-confirm="It disappears from everyone's dashboard. This can't be undone.">{% csrf_token %}
                                 <button class="btn btn-danger" type="submit" style="padding:5px 10px;font-size:.75rem;"><i class="fas fa-trash-alt"></i></button>
                             </form>
                         </span>

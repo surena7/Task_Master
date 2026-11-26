@@ -101,7 +101,7 @@
         if (!s) {
             this.trigger.classList.add("empty");
             this.trigger.classList.remove("past");
-            this.trigger.innerHTML = '<span class="dtp-ico"><i class="far ' + icon + '"></i></span>' +
+            this.trigger.innerHTML = '<span class="dtp-ico"><i class="fas ' + icon + '"></i></span>' +
                 '<span class="dtp-text">' + (this.withTime ? "Pick a date & time" : "Pick a date") + "</span>";
             this.trigger.setAttribute("aria-label", this.title + ": not set");
             return;
@@ -110,7 +110,7 @@
         const past = this.future && asDate(s, this.withTime) < new Date();
         this.trigger.classList.remove("empty");
         this.trigger.classList.toggle("past", past);
-        this.trigger.innerHTML = '<span class="dtp-ico"><i class="far ' + icon + '"></i></span>' +
+        this.trigger.innerHTML = '<span class="dtp-ico"><i class="fas ' + icon + '"></i></span>' +
             '<span class="dtp-text">' + main + "<small>" + (past ? "⚠ Already passed · " : "") + relative(s, this.withTime) + "</small></span>" +
             (this.input.required ? "" : '<span class="dtp-clear" title="Clear" aria-label="Clear">&times;</span>');
         this.trigger.setAttribute("aria-label", this.title + ": " + main);

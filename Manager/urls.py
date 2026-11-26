@@ -1,6 +1,9 @@
 from django.urls import path
 from Manager.views import *
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import LogoutView
+from django.urls import reverse_lazy
+from Manager.forms import NewPasswordForm, ResetPasswordForm
 from django.views.generic import RedirectView
 from Manager.profile_views import PlayerProfileView, ProfileView, achievements_seen, tutorial_done
 from Manager.admin_views import AdminLeaderBoardView, AdminUserDetailView
@@ -16,6 +19,25 @@ urlpatterns = [
     path("register/" , RegisterView.as_view() , name="register"),
     path("login/" , CustomLoginView.as_view() , name="login"),
     path("logout/" , LogoutView.as_view(next_page="Manager:login") , name="logout"),
+    # "Forgot password?": email a one-time link to choose a new password.
+    path("password-reset/" , auth_views.PasswordResetView.as_view(
+        template_name="registrations/password_reset_form.html",
+        form_class=ResetPasswordForm,
+        email_template_name="registrations/password_reset_email.txt",
+        subject_template_name="registrations/password_reset_subject.txt",
+        success_url=reverse_lazy("Manager:password_reset_done"),
+    ) , name="password_reset"),
+    path("password-reset/sent/" , auth_views.PasswordResetDoneView.as_view(
+        template_name="registrations/password_reset_done.html",
+    ) , name="password_reset_done"),
+    path("password-reset/<uidb64>/<token>/" , auth_views.PasswordResetConfirmView.as_view(
+        template_name="registrations/password_reset_confirm.html",
+        form_class=NewPasswordForm,
+        success_url=reverse_lazy("Manager:password_reset_complete"),
+    ) , name="password_reset_confirm"),
+    path("password-reset/done/" , auth_views.PasswordResetCompleteView.as_view(
+        template_name="registrations/password_reset_complete.html",
+    ) , name="password_reset_complete"),
     path("profile/" , ProfileView.as_view() , name="profile"),
     # Old address of the (broken) username page; it is now part of the profile.
     path("change_username/" , RedirectView.as_view(pattern_name="Manager:profile") , name="change_username"),
@@ -25,6 +47,8 @@ urlpatterns = [
     path("task_delete/<int:pk>/" , TaskDeleteView.as_view() , name="task_delete"),
     path("complete_task/<int:pk>/" , complete_task , name="complete_task"),
     path("restore_task/<int:pk>/" , restore_task , name="restore_task"),
+    path("task/<int:pk>/log-time/" , log_time , name="log_time"),
+    path("task/<int:pk>/timer/" , task_timer , name="task_timer"),
     path("add_tag/" , AddTagView.as_view() , name = "add_tag"),
     path("leader-board/" , LeaderBoardView.as_view() , name="leader-board"),
     path("players/<int:pk>/" , PlayerProfileView.as_view() , name="player_profile"),

@@ -2,9 +2,11 @@ from django import forms
 from Manager.models import Task, Tag
 from django.utils import timezone
 from django.db import models
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordChangeForm
+from django.contrib.auth.forms import (UserCreationForm, AuthenticationForm, PasswordChangeForm,
+                                       PasswordResetForm, SetPasswordForm)
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from .validators import CustomPasswordValidator
 from .models import Announcement, CustomUser, Goal, RecurringTasks
 
@@ -22,11 +24,13 @@ class TaskForm(forms.ModelForm):
         # "finished" is not editable here: completing goes through the check button,
         # which also awards points, the streak and achievements.
         fields = ["title", "priority", "description", "tags", "due_date", "reminder", "reminder_date",
-                  "start_date"]
+                  "start_date", "estimated_minutes", "parent_task"]
         labels = {
             "due_date": "Due date & time",
             "reminder_date": "Remind me at",
             "start_date": "Start date (optional)",
+            "estimated_minutes": "Estimated time in minutes (optional)",
+            "parent_task": "Subtask of (optional)",
         }
         widgets = {
             "title": forms.TextInput(attrs={"class": "form-control", "placeholder": "Task Title"}),
@@ -36,6 +40,9 @@ class TaskForm(forms.ModelForm):
             "due_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local", "data-dtp-future": ""}, format="%Y-%m-%dT%H:%M"),
             "reminder_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local", "data-reminder-date": "", "data-dtp-future": ""}, format="%Y-%m-%dT%H:%M"),
             "tags": forms.SelectMultiple(attrs={"class": "form-select"}),
+            "estimated_minutes": forms.NumberInput(attrs={"class": "form-control", "min": 1, "max": 100000, "step": 5,
+                                                          "placeholder": "e.g. 45"}),
+            "parent_task": forms.Select(attrs={"class": "form-select"}),
         }
 
     def __init__(self, *args, user=None, **kwargs):
@@ -43,6 +50,15 @@ class TaskForm(forms.ModelForm):
         # Only offer the user's own tags.
         owner = user or (self.instance.user if self.instance.pk else None)
         self.fields["tags"].queryset = Tag.objects.filter(user=owner) if owner else Tag.objects.none()
+        # A task can be a subtask of one of the user's open tasks (never of itself or of its own subtasks).
+        parents = Task.objects.filter(user=owner, finished=False) if owner else Task.objects.none()
+        if self.instance.pk:
+            parents = parents.exclude(pk__in=self.instance.subtree_ids())
+            if self.instance.parent_task_id:   # keep the current parent selectable even if it is finished
+                parents = parents | Task.objects.filter(pk=self.instance.parent_task_id)
+        self.fields["parent_task"].queryset = parents.order_by("due_date")
+        self.fields["parent_task"].empty_label = "— Not a subtask —"
+        self.fields["estimated_minutes"].validators += [MinValueValidator(1), MaxValueValidator(100000)]
         # Show the task's current reminder in the menu.
         task = self.instance
         if task.pk and task.reminder_enabled and task.reminder_type != "none":
@@ -156,25 +172,41 @@ class TaskFilterForm(forms.Form):
     tag_filter = forms.ModelChoiceField(
         queryset=Tag.objects.none(),
         required=False,
+        empty_label="All Tags",
         widget=forms.Select(attrs={"class": "form-select"})
     )
     reminder_filter = forms.ChoiceField(
         choices=[
-            ("", "All Tasks"),
-            ("enabled", "Reminder Enabled"),
-            ("disabled", "Reminder Disabled")
+            ("", "Any Reminder"),
+            ("enabled", "With Reminder"),
+            ("disabled", "Without Reminder")
         ],
         required=False,
         widget=forms.Select(attrs={"class": "form-select"})
     )
     status_filter = forms.ChoiceField(
         choices=[
-            ("", "All Tasks"),
+            ("", "Any Status"),
             ("completed", "Completed"),
             ("pending", "Pending")
         ],
         required=False,
         widget=forms.Select(attrs={"class": "form-select"})
+    )
+    sort = forms.ChoiceField(
+        choices=[
+            ("due_date", "Sort: Due date"),
+            ("priority", "Sort: Priority"),
+            ("created", "Sort: Newest first"),
+            ("title", "Sort: Title (A–Z)"),
+        ],
+        required=False,
+        widget=forms.Select(attrs={"class": "form-select", "aria-label": "Sort tasks"})
+    )
+    q = forms.CharField(
+        required=False, max_length=100,
+        widget=forms.TextInput(attrs={"class": "form-control filter-search", "type": "search",
+                                      "placeholder": "Search tasks…", "aria-label": "Search tasks"})
     )
 
     def __init__(self, *args, **kwargs):
@@ -326,6 +358,24 @@ class CustomRegisterForm(UserCreationForm):
         if commit:
             user.save()
         return user
+
+
+class ResetPasswordForm(PasswordResetForm):
+    """'Forgot password?' form with the same look as the login page."""
+    email = forms.EmailField(
+        label="Email", max_length=254,
+        widget=forms.EmailInput(attrs={"placeholder": "Your Email Address", "autocomplete": "email", "autofocus": True}),
+    )
+
+
+class NewPasswordForm(SetPasswordForm):
+    """Choose a new password (from the emailed link)."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].widget.attrs.update({"placeholder": "New password", "autofocus": True})
+        self.fields["new_password2"].widget.attrs.update({"placeholder": "Repeat the new password"})
+        self.fields["new_password1"].help_text = ""
+        self.fields["new_password2"].label = "Repeat new password"
 
 
 class CustomLoginForm(AuthenticationForm):

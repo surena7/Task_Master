@@ -76,7 +76,8 @@
                     <div class="help">You can't ban your own account.</div>
                 {% elif member.is_active %}
                     <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'ban' %}" class="inline-form"
-                          onsubmit="return confirm('Ban {{ member.username|escapejs }}? They will be logged out and unable to log in.');">
+                          data-confirm-title="Ban this user?" data-confirm-item="{{ member.username }} · {{ member.email }}" data-confirm-ok="Ban user" data-confirm-tone="warning"
+                          data-confirm="They will be logged out right away and won't be able to log in until you unban them.">
                         {% csrf_token %}
                         <input class="field" type="text" name="reason" maxlength="300" placeholder="Reason (shown to them at login)" />
                         <button type="submit" class="btn btn-danger"><i class="fas fa-ban"></i> Ban</button>
@@ -97,7 +98,8 @@
                     <div class="help">You are a {{ member.get_role_display|lower }}. You can't change your own role; ask another superuser.</div>
                 {% else %}
                     <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'role' %}" class="inline-form"
-                          onsubmit="return confirm('Change the role of {{ member.username|escapejs }}?');">
+                          data-confirm-title="Change role?" data-confirm-item="{{ member.username }} · {{ member.email }}" data-confirm-ok="Change role" data-confirm-tone="warning"
+                          data-confirm="Superusers can manage every user and the whole site.">
                         {% csrf_token %}
                         <select class="select" name="role" aria-label="Role" style="flex:1 1 200px;">
                             {% for value, label in role_choices %}<option value="{{ value }}" {% if value == member.role %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -143,7 +145,8 @@
             <div class="manage-box">
                 <div class="manage-title"><i class="fas fa-key"></i> Change password</div>
                 <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'password' %}" class="inline-form"
-                      onsubmit="return confirm('Change the password of {{ member.username|escapejs }}?');">
+                      data-confirm-title="Change password?" data-confirm-item="{{ member.username }} · {{ member.email }}" data-confirm-ok="Change password" data-confirm-tone="warning"
+                      data-confirm="They will be logged out everywhere and need the new password to log in.">
                     {% csrf_token %}
                     <input type="text" name="username" value="{{ member.email }}" autocomplete="username" hidden />
                     <input class="field" type="password" name="new_password1" autocomplete="new-password" placeholder="New password" required />
@@ -160,7 +163,8 @@
                     <div class="help">You can't delete your own account here.</div>
                 {% else %}
                     <form method="post" action="{% url 'Manager:admin_user_action' member.pk 'delete' %}" class="inline-form"
-                          onsubmit="return confirm('Permanently delete {{ member.username|escapejs }} and ALL their tasks, goals and schedules? This cannot be undone.');">
+                          data-confirm-title="Delete this user?" data-confirm-item="{{ member.username }} · {{ member.email }}" data-confirm-ok="Delete user"
+                          data-confirm="Their account and ALL their tasks, goals, tags and schedules are deleted forever. This can't be undone.">
                         {% csrf_token %}
                         <input class="field" type="text" name="confirm_email" autocomplete="off" placeholder="Type {{ member.email }} to confirm" />
                         <button type="submit" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Delete forever</button>

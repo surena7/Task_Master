@@ -11,7 +11,10 @@
 
     <!-- Font Awesome 6 (free) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
+    <script src="{% static_v 'Manager/js/confirm-dialog.js' %}" defer></script>
     <script src="{% static_v 'Manager/js/overlay.js' %}"></script>
+    <script src="{% static_v 'Manager/js/task-timer.js' %}" defer></script>
     <link rel="stylesheet" href="{% static_v 'Manager/css/streak.css' %}" />
     <link rel="stylesheet" href="{% static_v 'Manager/css/achievements.css' %}" />
     {% include "Manager/_push_head.html" %}
@@ -325,6 +328,24 @@
             outline: none;
         }
 
+        .top-bar .filter-form .filter-search {
+            background: var(--bg-glass);
+            border: 1px solid var(--border-glass);
+            border-radius: 30px;
+            padding: 7px 14px;
+            font-size: 0.78rem;
+            font-family: 'Inter', sans-serif;
+            color: var(--text-primary);
+            min-width: 170px;
+            outline: none;
+            transition: var(--transition);
+        }
+        .top-bar .filter-form .filter-search::placeholder { color: var(--text-muted); }
+        .top-bar .filter-form .filter-search:focus {
+            border-color: var(--accent-1);
+            box-shadow: 0 0 0 3px rgba(124, 109, 240, 0.12);
+        }
+
         .top-bar .filter-form select:hover {
             border-color: var(--accent-1);
             color: var(--text-primary);
@@ -596,6 +617,53 @@
             color: var(--text-primary);
             background: rgba(255, 255, 255, 0.04);
         }
+
+        /* ——— Subtasks: listed under their parent, indented, with a guide line ——— */
+        .task-item.is-subtask {
+            position: relative;
+            margin-left: calc(min(var(--depth, 0), 3) * 30px);
+            padding: 9px 12px;
+            border-left: 2px solid rgba(124, 109, 240, 0.55);
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+            background: rgba(124, 109, 240, 0.045);
+        }
+        .task-item.is-subtask.nested::before {      /* elbow from the parent */
+            content: "";
+            position: absolute;
+            left: -18px;
+            top: -8px;
+            width: 16px;
+            height: calc(50% + 8px);
+            border-left: 2px solid rgba(124, 109, 240, 0.25);
+            border-bottom: 2px solid rgba(124, 109, 240, 0.25);
+            border-bottom-left-radius: 8px;
+        }
+        .task-item.is-subtask .task-info .title h3 { font-size: 0.92rem; font-weight: 500; }
+        .task-item.is-subtask .task-check { width: 17px; height: 17px; }
+        .task-item .task-info .meta .tag.subtask-tag { background: rgba(94, 234, 212, 0.10); color: #5eead4; }
+
+        /* ——— Stopwatch chip ——— */
+        .task-item .timer-form { display: inline; margin: 0; }
+        .task-item .task-info .meta .timer-chip {
+            border: 1px solid transparent;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: var(--transition);
+        }
+        .task-item .task-info .meta .timer-chip:hover:not(:disabled) { border-color: var(--accent-2); }
+        .task-item .task-info .meta .timer-chip:disabled { cursor: default; opacity: .75; }
+        .task-item .task-info .meta .timer-chip.running {
+            background: rgba(110, 231, 183, 0.14);
+            color: var(--accent-3);
+            border-color: rgba(110, 231, 183, 0.4);
+            animation: timerPulse 2s ease-in-out infinite;
+        }
+        .task-item.timing { border-color: rgba(110, 231, 183, 0.35); }
+        @keyframes timerPulse { 50% { box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.10); } }
+        @media (prefers-reduced-motion: reduce) { .timer-chip.running { animation: none; } }
 
         /* ——— SIDEBAR CONTENT (right) ——— */
         .sidebar-content {
@@ -1056,16 +1124,18 @@
             <div class="greeting">
                 <h1>Welcome back, <span>{{ request.user.username }}</span> 👋
                     <a href="{% url 'Manager:profile' %}" class="greeting-streak" title="Your daily streak">{% streak_flame request.user.streak size="sm" at_risk=request.user.streak_at_risk show_number=True %}</a></h1>
-                <p><i class="fas fa-circle"></i> {{ overdue_tasks }} tasks overdue</p>
+                <p><i class="fas fa-circle"></i> {{ overdue_tasks }} task{{ overdue_tasks|pluralize }} overdue</p>
             </div>
         <div class="actions">
                 <!-- Filter form (GET) -->
             <form method="get" action="{% url 'Manager:dashboard' %}" class="filter-form" data-tour="filters">
+                {{ form.q }}
                 {{ form.date_filter }}
                 {{ form.priority_filter }}
                 {{ form.tag_filter }}
                 {{ form.reminder_filter }}
                 {{ form.status_filter }}
+                {{ form.sort }}
                 <button type="submit" class="btn-filter">
                     <i class="fas fa-filter"></i> Filter
                 </button>
@@ -1164,12 +1234,12 @@
             <section class="task-section" data-tour="tasks">
                 <div class="section-header">
                     <h3><i class="fas fa-list-check" style="color:var(--accent-2);margin-right:8px;"></i>Your Tasks</h3>
-                    <span class="count">{{ tasks|length }} tasks</span>
+                    <span class="count">{{ tasks|length }} task{{ tasks|length|pluralize }}{% if filtering %} found{% endif %}</span>
                 </div>
 
                 {% if tasks %}
                     {% for task in tasks %}
-                    <div class="task-item">
+                    <div class="task-item{% if task.parent_task_id %} is-subtask{% if task.depth %} nested{% endif %}{% endif %}{% if task.timer_running %} timing{% endif %}" style="--depth: {{ task.depth|default:0 }};">
                         <!-- Checkbox / completion toggle -->
                         <form method="post" action="{% url 'Manager:complete_task' task.pk %}" style="display:inline;">
                             {% csrf_token %}
@@ -1193,14 +1263,46 @@
                                 {% if task.recurring_series %}
                                     <span class="tag" title="Recurring task"><i class="fas fa-rotate"></i> {{ task.recurring_series.get_repeat_cycle_display }}</span>
                                 {% endif %}
+                                {% if task.parent_task %}
+                                    {% if task.depth %}
+                                    <span class="tag subtask-tag" title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-level-up-alt fa-rotate-90"></i> Subtask</span>
+                                    {% else %}
+                                    <span class="tag subtask-tag" title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-level-up-alt fa-rotate-90"></i> Subtask of {{ task.parent_task.title|truncatechars:24 }}</span>
+                                    {% endif %}
+                                {% endif %}
+                                {% if task.sub_total %}
+                                    <span class="tag" title="Subtasks done"><i class="fas fa-sitemap"></i> {{ task.sub_done }}/{{ task.sub_total }} subtask{{ task.sub_total|pluralize }}</span>
+                                {% endif %}
+                                {% if task.estimated_minutes or task.spent_minutes or task.timer_running %}
+                                    {# The clock: click to start the stopwatch, click again to stop it and add the time #}
+                                    <form method="post" action="{% url 'Manager:task_timer' task.pk %}" class="timer-form">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button type="submit" class="tag timer-chip{% if task.timer_running %} running{% endif %}"
+                                                {% if task.finished and not task.timer_running %}disabled{% endif %}
+                                                data-started="{% if task.timer_started_at %}{{ task.timer_started_at|date:'c' }}{% endif %}"
+                                                data-spent="{{ task.spent_minutes }}" data-estimate="{{ task.estimated_minutes|default:'' }}"
+                                                title="{% if task.timer_running %}Stopwatch running. Click to stop and save the time{% elif task.finished %}Time spent / estimated time{% else %}Click to start the stopwatch{% endif %}">
+                                            <i class="{% if task.timer_running %}fas fa-stop-circle{% else %}far fa-hourglass{% endif %}"></i>
+                                            <span class="timer-text">{{ task.spent_display }}{% if task.estimated_minutes %} / {{ task.estimated_display }}{% endif %}</span>
+                                        </button>
+                                    </form>
+                                {% endif %}
                                 {% for tag in task.tags.all %}
                                     <span class="tag" style="background:{{ tag.color }}20;color:{{ tag.color }};">#{{ tag.name }}</span>
                                 {% endfor %}
                             </div>
                         </div>
                         <div class="task-actions">
-                            <a href="?edit={{ task.pk }}"><i class="fas fa-pen"></i></a>
-                            <form method="post" action="{% url 'Manager:task_delete' task.pk %}" style="display:inline;" onsubmit="return confirm('Delete this task?');">
+                            {% if not task.finished and not task.estimated_minutes and not task.spent_minutes and not task.timer_running %}
+                            <form method="post" action="{% url 'Manager:task_timer' task.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" title="Start the stopwatch"><i class="fas fa-stopwatch"></i></button>
+                            </form>
+                            {% endif %}
+                            <a href="?edit={{ task.pk }}" title="Edit"><i class="fas fa-pen"></i></a>
+                            <form method="post" action="{% url 'Manager:task_delete' task.pk %}" style="display:inline;" data-confirm-title="Delete this task?" data-confirm-item="{{ task.title }}" data-confirm="{% if task.sub_total %}Its subtasks are kept as normal tasks. {% endif %}{% if task.recurring_series_id %}The repeat schedule is kept, so it still comes back on its next day. {% endif %}This can't be undone.">
                                 {% csrf_token %}
                                 <button type="submit"><i class="fas fa-trash-alt"></i></button>
                             </form>
@@ -1214,8 +1316,13 @@
                     {% endfor %}
                 {% else %}
                     <div class="empty-state" style="padding:30px 0;text-align:center;color:var(--text-muted);">
+                        {% if filtering %}
+                        <i class="fas fa-search" style="font-size:2rem;display:block;margin-bottom:10px;"></i>
+                        No tasks match your search or filters. <a href="{% url 'Manager:dashboard' %}" style="color:var(--accent-2);">Show all tasks</a>
+                        {% else %}
                         <i class="fas fa-inbox" style="font-size:2rem;display:block;margin-bottom:10px;"></i>
                         No tasks yet. Click <strong>Add Task</strong> to get started!
+                        {% endif %}
                     </div>
                 {% endif %}
 
@@ -1242,7 +1349,7 @@
                             {{ tag.name }}
                             <form method="post" action="{% url 'Manager:tag_delete' tag.pk %}"
                                 style="display:inline;margin:0;padding:0;"
-                                onsubmit="return confirm('Delete this tag?');">
+                                data-confirm-title="Delete this tag?" data-confirm-item="#{{ tag.name }}" data-confirm="The tag is removed from all your tasks and goals. The tasks themselves are kept.">
                                 {% csrf_token %}
                                 <button type="submit" title="Delete tag"
                                         style="background:none;border:none;padding:0 0 0 4px;margin:0;cursor:pointer;color:inherit;font-size:0.7rem;line-height:1;opacity:0.6;"
@@ -1306,7 +1413,7 @@
                             <span style="display:flex;align-items:center;gap:6px;">
                                 <span class="cycle">{% if rec.custom_repeat_cycle > 1 %}Every {{ rec.custom_repeat_cycle }} · {% endif %}{{ rec.get_repeat_cycle_display }}</span>
                                 <form method="post" action="{% url 'Manager:recurring_delete' rec.pk %}" style="display:inline;margin:0;"
-                                      onsubmit="return confirm('Stop repeating &quot;{{ rec.title|escapejs }}&quot; for good? Existing tasks are kept.');">
+                                      data-confirm-title="Stop repeating?" data-confirm-item="{{ rec.title }}" data-confirm-ok="Stop repeating" data-confirm="The task won't come back any more. Tasks already on your list are kept.">
                                     {% csrf_token %}
                                     <button type="submit" title="Delete repeat schedule" style="background:none;border:none;padding:0;cursor:pointer;color:var(--text-muted);font-size:.75rem;">
                                         <i class="fas fa-times"></i>

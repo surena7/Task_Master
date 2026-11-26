@@ -1528,3 +1528,339 @@ class AuditRegressionTests(TestCase):
         importlib.import_module("Manager.migrations.0012_task_points_counted").mark_finished_tasks_as_counted(real_apps, None)
         t.refresh_from_db()
         self.assertTrue(t.points_counted)
+
+
+@FAST_HASHER
+class PasswordResetTests(TestCase):
+    """'Forgot password?' on the login page: email a link, then choose a new password."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="forgot@example.test", password="Xy!12345abc")
+
+    def test_login_page_links_to_reset(self):
+        html = self.client.get(reverse("Manager:login")).content.decode()
+        self.assertIn(reverse("Manager:password_reset"), html)
+        self.assertNotIn('href="#"', html)
+
+    def test_full_reset_flow(self):
+        from django.core import mail
+        import re
+        resp = self.client.post(reverse("Manager:password_reset"), {"email": "forgot@example.test"})
+        self.assertRedirects(resp, reverse("Manager:password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Reset your TaskMaster password")
+        link = re.search(r"https?://[^/]+(/dashboard/password-reset/\S+/)", mail.outbox[0].body).group(1)
+        page = self.client.get(link, follow=True)
+        self.assertTrue(page.context["validlink"])
+        resp = self.client.post(page.redirect_chain[-1][0], {"new_password1": "Nw!98765xyz", "new_password2": "Nw!98765xyz"})
+        self.assertRedirects(resp, reverse("Manager:password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Nw!98765xyz"))
+        # The link only works once.
+        self.assertFalse(self.client.get(link, follow=True).context["validlink"])
+
+    def test_unknown_or_banned_email_sends_nothing_but_looks_the_same(self):
+        from django.core import mail
+        resp = self.client.post(reverse("Manager:password_reset"), {"email": "nobody@example.test"})
+        self.assertRedirects(resp, reverse("Manager:password_reset_done"))
+        self.user.is_active = False
+        self.user.save()
+        self.client.post(reverse("Manager:password_reset"), {"email": "forgot@example.test"})
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_all_reset_pages_render(self):
+        for name in ("password_reset", "password_reset_done", "password_reset_complete"):
+            self.assertEqual(self.client.get(reverse(f"Manager:{name}")).status_code, 200, name)
+        bad = self.client.get(reverse("Manager:password_reset_confirm", args=["xx", "bad-token"]))
+        self.assertContains(bad, "This link doesn")
+
+
+@FAST_HASHER
+class TaskTimeAndSubtaskTests(TestCase):
+    """Estimated time, logging time spent, and subtasks."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="time@example.test", password="Xy!12345abc")
+        self.other = CustomUser.objects.create_user(email="other-t@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        self.due = (timezone.localtime() + timedelta(days=2)).replace(second=0, microsecond=0)
+        self.task = Task.objects.create(user=self.user, title="Write report", due_date=self.due, estimated_minutes=60)
+
+    def post_task(self, **extra):
+        data = {"title": "Step", "priority": "3", "description": "", "due_date": self.due.strftime("%Y-%m-%dT%H:%M"),
+                "reminder": "none", "reminder_date": ""}
+        data.update(extra)
+        return self.client.post(reverse("Manager:dashboard"), data)
+
+    def test_log_time_adds_up_and_resets(self):
+        url = reverse("Manager:log_time", args=[self.task.pk])
+        self.assertRedirects(self.client.post(url, {"minutes": "30"}), reverse("Manager:task_detail", args=[self.task.pk]))
+        self.client.post(url, {"minutes": "45"})
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.spent_minutes, 75)
+        self.assertTrue(self.task.over_estimate)
+        self.assertEqual(self.task.spent_display, "1 h 15 min")
+        self.assertEqual(self.task.time_progress, 100)
+        self.client.post(url, {"reset": "1"})
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.spent_minutes, 0)
+
+    def test_log_time_rejects_bad_amounts_and_other_users(self):
+        url = reverse("Manager:log_time", args=[self.task.pk])
+        for bad in ("0", "-5", "abc", "100000"):
+            self.client.post(url, {"minutes": bad})
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.spent_minutes, 0)
+        self.assertEqual(self.client.get(url).status_code, 405)   # POST only
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url, {"minutes": "10"}).status_code, 404)
+
+    def test_estimate_and_parent_from_the_form(self):
+        self.post_task(estimated_minutes="90", parent_task=str(self.task.pk))
+        child = Task.objects.get(title="Step")
+        self.assertEqual((child.estimated_minutes, child.parent_task), (90, self.task))
+        detail = self.client.get(reverse("Manager:task_detail", args=[self.task.pk]))
+        self.assertEqual(list(detail.context["subtasks"]), [child])
+
+    def test_parent_choices_are_safe(self):
+        from .forms import TaskForm
+        child = Task.objects.create(user=self.user, title="Child", due_date=self.due, parent_task=self.task)
+        grandchild = Task.objects.create(user=self.user, title="Grandchild", due_date=self.due, parent_task=child)
+        Task.objects.create(user=self.other, title="Not mine", due_date=self.due)
+        Task.objects.create(user=self.user, title="Finished", due_date=self.due, finished=True)
+        # Never itself or its own subtasks (that would make a loop), never other users' or finished tasks.
+        choices = set(TaskForm(instance=self.task, user=self.user).fields["parent_task"].queryset.values_list("title", flat=True))
+        self.assertEqual(choices, set())
+        choices = set(TaskForm(user=self.user).fields["parent_task"].queryset.values_list("title", flat=True))
+        self.assertEqual(choices, {"Write report", "Child", "Grandchild"})
+        self.assertEqual(self.task.subtree_ids(), {self.task.pk, child.pk, grandchild.pk})
+
+    def test_add_subtask_link_prefills_the_parent(self):
+        resp = self.client.get(reverse("Manager:dashboard") + f"?show_form=1&parent={self.task.pk}")
+        self.assertEqual(resp.context["task_form"].initial.get("parent_task"), self.task.pk)
+        other_task = Task.objects.create(user=self.other, title="Theirs", due_date=self.due)
+        resp = self.client.get(reverse("Manager:dashboard") + f"?show_form=1&parent={other_task.pk}")
+        self.assertIsNone(resp.context["task_form"].initial.get("parent_task"))
+
+    def test_detail_page_shows_overdue_and_one_priority_emoji(self):
+        late = Task.objects.create(user=self.user, title="Late", due_date=timezone.now() - timedelta(hours=1), priority="5")
+        html = self.client.get(reverse("Manager:task_detail", args=[late.pk])).content.decode()
+        self.assertIn("Overdue", html)
+        self.assertEqual(html.count("⚡"), 1)
+
+
+@FAST_HASHER
+class DashboardSearchSortTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="sort@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        due = timezone.now() + timedelta(days=1)
+        for title, prio in (("Neither", "3"), ("Urgent only", "2"), ("Do first", "5"), ("No priority", "1"), ("Plan it", "4")):
+            Task.objects.create(user=self.user, title=title, priority=prio, due_date=due, description=f"about {title}")
+
+    def titles(self, query):
+        return [t.title for t in self.client.get(reverse("Manager:dashboard") + query).context["tasks"]]
+
+    def test_sort_by_priority_puts_the_most_important_first(self):
+        self.assertEqual(self.titles("?sort=priority"), ["Do first", "Plan it", "Urgent only", "Neither", "No priority"])
+
+    def test_search_title_and_description(self):
+        self.assertEqual(self.titles("?q=plan"), ["Plan it"])
+        self.assertEqual(self.titles("?q=ABOUT do"), ["Do first"])
+        resp = self.client.get(reverse("Manager:dashboard") + "?q=zzz")
+        self.assertTrue(resp.context["filtering"])
+        self.assertContains(resp, "No tasks match your search or filters")
+
+    def test_filter_menus_have_clear_labels(self):
+        html = self.client.get(reverse("Manager:dashboard")).content.decode()
+        for label in ("All Tags", "Any Reminder", "Any Status", "Sort: Priority", "Search tasks"):
+            self.assertIn(label, html)
+        self.assertNotIn("---------", html)
+
+    def test_priority_options_are_all_different(self):
+        labels = [label for _, label in Task.PRIORITY]
+        self.assertEqual(len(set(labels)), len(labels))
+        self.assertIn("\U0001f4cb No priority", labels)
+
+
+@FAST_HASHER
+class NoDeadLinksTests(TestCase):
+    """Pages that used to have links going nowhere."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="links@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        self.task = Task.objects.create(user=self.user, title="T", due_date=timezone.now() + timedelta(days=1))
+        self.goal = Goal.objects.create(user=self.user, title="G")
+
+    def test_app_pages_have_no_empty_links(self):
+        urls = [reverse("Manager:goallist"), reverse("Manager:goal_create"), reverse("Manager:goal_update", args=[self.goal.pk]),
+                reverse("Manager:recurring_create", args=[self.task.pk]), reverse("Manager:leader-board"),
+                reverse("Manager:task_detail", args=[self.task.pk])]
+        for url in urls:
+            html = self.client.get(url).content.decode()
+            self.assertNotIn('href="#"', html, url)
+            if 'class="sidebar"' in html:
+                self.assertIn(reverse("Manager:leader-board"), html, url)
+
+    def test_delete_confirmation_pages_use_the_app_layout(self):
+        for url in (reverse("Manager:task_delete", args=[self.task.pk]), reverse("Manager:goal_delete", args=[self.goal.pk])):
+            resp = self.client.get(url)
+            self.assertTemplateUsed(resp, "Manager/app_base.html")
+            self.assertContains(resp, "Yes, delete it")
+
+
+@FAST_HASHER
+class TaskStopwatchTests(TestCase):
+    """The clock on a task: start, stop (time is added), one at a time, and stopped by completing."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="clock@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        due = timezone.now() + timedelta(days=1)
+        self.a = Task.objects.create(user=self.user, title="A", due_date=due, estimated_minutes=60)
+        self.b = Task.objects.create(user=self.user, title="B", due_date=due)
+
+    def toggle(self, task, **extra):
+        return self.client.post(reverse("Manager:task_timer", args=[task.pk]), extra)
+
+    def test_start_then_stop_adds_the_time(self):
+        self.toggle(self.a)
+        self.a.refresh_from_db()
+        self.assertTrue(self.a.timer_running)
+        Task.objects.filter(pk=self.a.pk).update(timer_started_at=timezone.now() - timedelta(minutes=25, seconds=10))
+        self.toggle(self.a)
+        self.a.refresh_from_db()
+        self.assertFalse(self.a.timer_running)
+        self.assertEqual(self.a.spent_minutes, 25)
+
+    def test_only_one_stopwatch_runs(self):
+        self.toggle(self.a)
+        Task.objects.filter(pk=self.a.pk).update(timer_started_at=timezone.now() - timedelta(minutes=10))
+        self.toggle(self.b)
+        self.a.refresh_from_db(); self.b.refresh_from_db()
+        self.assertFalse(self.a.timer_running)
+        self.assertEqual(self.a.spent_minutes, 10)
+        self.assertTrue(self.b.timer_running)
+
+    def test_forgotten_stopwatch_is_capped(self):
+        self.a.start_timer(now=timezone.now() - timedelta(days=3))
+        minutes, capped = self.a.stop_timer()
+        self.assertTrue(capped)
+        self.assertEqual(minutes, Task.TIMER_MAX_MINUTES)
+
+    def test_short_runs(self):
+        now = timezone.now()
+        self.a.start_timer(now=now - timedelta(seconds=10))
+        self.assertEqual(self.a.stop_timer(now=now)[0], 0)
+        self.a.start_timer(now=now - timedelta(seconds=40))
+        self.assertEqual(self.a.stop_timer(now=now)[0], 1)
+
+    def test_completing_the_task_stops_the_stopwatch(self):
+        self.toggle(self.a)
+        Task.objects.filter(pk=self.a.pk).update(timer_started_at=timezone.now() - timedelta(minutes=5))
+        self.client.post(reverse("Manager:complete_task", args=[self.a.pk]))
+        self.a.refresh_from_db()
+        self.assertTrue(self.a.finished)
+        self.assertFalse(self.a.timer_running)
+        self.assertEqual(self.a.spent_minutes, 5)
+
+    def test_returns_to_the_page_it_came_from_but_never_off_site(self):
+        resp = self.toggle(self.a, next="/dashboard/?sort=priority")
+        self.assertRedirects(resp, "/dashboard/?sort=priority", fetch_redirect_response=False)
+        resp = self.toggle(self.a, next="https://evil.example/")
+        self.assertRedirects(resp, reverse("Manager:task_detail", args=[self.a.pk]), fetch_redirect_response=False)
+
+    def test_other_users_and_get_requests_are_refused(self):
+        self.assertEqual(self.client.get(reverse("Manager:task_timer", args=[self.a.pk])).status_code, 405)
+        other = CustomUser.objects.create_user(email="clock2@example.test", password="Xy!12345abc")
+        self.client.force_login(other)
+        self.assertEqual(self.toggle(self.a).status_code, 404)
+
+    def test_dashboard_clock_is_a_button(self):
+        html = self.client.get(reverse("Manager:dashboard")).content.decode()
+        self.assertIn(reverse("Manager:task_timer", args=[self.a.pk]), html)   # chip (has an estimate)
+        self.assertIn(reverse("Manager:task_timer", args=[self.b.pk]), html)   # stopwatch icon
+        self.assertIn("task-timer.js", html)
+
+
+@FAST_HASHER
+class SubtaskListTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="nest@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        now = timezone.now()
+        self.parent = Task.objects.create(user=self.user, title="Parent", due_date=now + timedelta(days=3))
+        Task.objects.create(user=self.user, title="Other", due_date=now + timedelta(days=2))
+        Task.objects.create(user=self.user, title="Child", due_date=now + timedelta(days=1), parent_task=self.parent)
+
+    def test_subtasks_follow_their_parent(self):
+        tasks = self.client.get(reverse("Manager:dashboard")).context["tasks"]
+        self.assertEqual([(t.title, t.depth) for t in tasks], [("Other", 0), ("Parent", 0), ("Child", 1)])
+        parent = tasks[1]
+        self.assertEqual((parent.sub_total, parent.sub_done), (1, 0))
+
+    def test_a_subtask_whose_parent_is_filtered_out_still_shows(self):
+        tasks = self.client.get(reverse("Manager:dashboard") + "?q=child").context["tasks"]
+        self.assertEqual([(t.title, t.depth) for t in tasks], [("Child", 0)])
+        self.assertContains(self.client.get(reverse("Manager:dashboard") + "?q=child"), "Subtask of Parent")
+
+
+@FAST_HASHER
+class ConfirmDialogTests(TestCase):
+    """Every delete (and other risky action) asks with the styled dialog, not the browser's plain box."""
+
+    def setUp(self):
+        self.admin = CustomUser.objects.create_superuser(email="boss2@example.test", password="Xy!12345abc")
+        self.member = CustomUser.objects.create_user(email="m2@example.test", password="Xy!12345abc")
+        self.client.force_login(self.admin)
+        due = timezone.now() + timedelta(days=1)
+        self.task = Task.objects.create(user=self.admin, title="Task to delete", due_date=due, spent_minutes=5)
+        Tag.objects.create(user=self.admin, name="home", color="#22c55e")
+        Goal.objects.create(user=self.admin, title="Goal to delete")
+        rec = RecurringTasks.objects.create(user=self.admin, title="Weekly", repeat_cycle="weekly",
+                                            next_occurrence=due, last_occurrence=due)
+        self.task.recurring_series = rec
+        self.task.save()
+        Announcement.objects.create(message="Hi", created_by=self.admin)
+
+    def test_no_plain_confirm_boxes_left(self):
+        urls = [reverse("Manager:dashboard"), reverse("Manager:goallist"), reverse("Manager:profile"),
+                reverse("Manager:task_detail", args=[self.task.pk]), reverse("Manager:control_panel"),
+                reverse("Manager:admin_user_detail", args=[self.member.pk]),
+                reverse("Manager:recurring_edit", args=[self.task.recurring_series_id])]
+        for url in urls:
+            html = self.client.get(url).content.decode()
+            self.assertNotIn("return confirm(", html, url)
+            self.assertIn("confirm-dialog.js", html, url)
+            self.assertIn("data-confirm=", html, url)
+
+    def test_delete_buttons_name_what_is_deleted(self):
+        html = self.client.get(reverse("Manager:dashboard")).content.decode()
+        self.assertIn('data-confirm-item="Task to delete"', html)
+        self.assertIn('data-confirm-item="#home"', html)
+        self.assertIn('data-confirm-item="Weekly"', html)
+        html = self.client.get(reverse("Manager:goallist")).content.decode()
+        self.assertIn('data-confirm-item="Goal to delete', html)
+        html = self.client.get(reverse("Manager:admin_user_detail", args=[self.member.pk])).content.decode()
+        self.assertIn('data-confirm-title="Delete this user?"', html)
+
+
+class DarkControlsTests(TestCase):
+    """Dropdown lists and date picker icons are readable on the dark pages."""
+
+    def test_pages_use_dark_form_controls(self):
+        user = CustomUser.objects.create_user(email="dark@example.test", password="Xy!12345abc")
+        for url in (reverse("web:home"), reverse("Manager:login"), reverse("Manager:register"), reverse("Manager:password_reset")):
+            self.assertContains(self.client.get(url), "dark-controls.css")
+        self.client.force_login(user)
+        task = Task.objects.create(user=user, title="T", due_date=timezone.now() + timedelta(days=1))
+        for url in (reverse("Manager:dashboard"), reverse("Manager:goal_create"), reverse("Manager:goallist"),
+                    reverse("Manager:profile"), reverse("Manager:task_detail", args=[task.pk]),
+                    reverse("Manager:recurring_create", args=[task.pk]), reverse("Manager:leader-board")):
+            self.assertContains(self.client.get(url), "dark-controls.css", msg_prefix=url)
+
+    def test_picker_icons_use_the_free_solid_style(self):
+        from django.contrib.staticfiles import finders
+        js = open(finders.find("Manager/js/datetime-picker.js"), encoding="utf-8").read()
+        self.assertNotIn('dtp-ico"><i class="far', js)

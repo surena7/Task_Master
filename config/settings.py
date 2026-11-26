@@ -152,6 +152,24 @@ LOGIN_REDIRECT_URL = "Manager:dashboard"
 
 LOGOUT_REDIRECT_URL = "Manager:login"
 
+# ---------- Email (used by "Forgot password?") ----------
+# Without EMAIL_HOST the emails are printed in the runserver window instead of being sent,
+# which is handy while developing. To send real emails, set these environment variables:
+#   EMAIL_HOST, EMAIL_PORT (default 587), EMAIL_HOST_USER, EMAIL_HOST_PASSWORD,
+#   EMAIL_USE_TLS (default 1) and DEFAULT_FROM_EMAIL.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "TaskMaster <no-reply@taskmaster.local>")
+# Password reset links stop working after 3 days.
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
+
 
 
 # ---------- Device reminders (Web Push) ----------

@@ -16,7 +16,7 @@ from django.views.generic import CreateView
 from .forms import CustomRegisterForm, CustomLoginForm
 from django.contrib.auth import login
 from django.http import HttpResponseRedirect
-from django.db.models import Sum, F
+from django.db.models import Sum, F, Case, When, Value, IntegerField
 from django.views.decorators.http import require_POST
 from Manager.achievements import check_achievements
 
@@ -47,6 +47,39 @@ def next_occurrence_text(series):
 
 
 
+def nest_subtasks(tasks):
+    """Put each subtask right after its parent (when the parent is in the list too).
+
+    Keeps the chosen sort order for top-level tasks and for subtasks among themselves.
+    Each task gets ``depth``: 0 for top-level tasks, 1 for their subtasks, and so on.
+    """
+    tasks = list(tasks)
+    ids = {t.pk for t in tasks}
+    children = {}
+    roots = []
+    for t in tasks:
+        if t.parent_task_id in ids and t.parent_task_id != t.pk:
+            children.setdefault(t.parent_task_id, []).append(t)
+        else:
+            roots.append(t)
+    ordered, seen = [], set()
+
+    def add(task, depth):
+        if task.pk in seen:
+            return
+        seen.add(task.pk)
+        task.depth = depth
+        ordered.append(task)
+        for child in children.get(task.pk, []):
+            add(child, depth + 1)
+
+    for t in roots:
+        add(t, 0)
+    for t in tasks:   # safety net: anything left over (should not happen) is still shown
+        add(t, 0)
+    return ordered
+
+
 class TaskListView(LoginRequiredMixin, ListView):
     model = Task
     template_name = "Manager/dashboard.html"
@@ -54,7 +87,12 @@ class TaskListView(LoginRequiredMixin, ListView):
     login_url = 'Manager:login'
 
     def get_queryset(self):
-        queryset = Task.objects.filter(user=self.request.user).select_related('recurring_series').prefetch_related('tags')
+        queryset = Task.objects.filter(user=self.request.user).select_related('recurring_series', 'parent_task').prefetch_related('tags')
+        # How many subtasks each task has, and how many are done ("2/3 subtasks").
+        queryset = queryset.annotate(
+            sub_total=Count("child_task", distinct=True),
+            sub_done=Count("child_task", filter=Q(child_task__finished=True), distinct=True),
+        )
         now = timezone.now()
 
         
@@ -96,9 +134,16 @@ class TaskListView(LoginRequiredMixin, ListView):
             queryset = queryset.filter(finished=False)
 
         
+        search = (self.request.GET.get("q") or "").strip()
+        if search:
+            queryset = queryset.filter(Q(title__icontains=search) | Q(description__icontains=search))
+
         sort_by = self.request.GET.get("sort", "due_date")
         if sort_by == "priority":
-            queryset = queryset.order_by("priority", "due_date")
+            # Most important first (the stored codes aren't in importance order).
+            rank = Case(*[When(priority=code, then=Value(r)) for code, r in Task.PRIORITY_RANK.items()],
+                        default=Value(9), output_field=IntegerField())
+            queryset = queryset.order_by(rank, "due_date")
         elif sort_by == "created":
             queryset = queryset.order_by("-created_at")
         elif sort_by == "title":
@@ -114,6 +159,11 @@ class TaskListView(LoginRequiredMixin, ListView):
 
         
         context["form"] = TaskFilterForm(self.request.GET, user=user)
+        context["tasks"] = nest_subtasks(context["tasks"])
+        # True when a search or filter is narrowing the list (changes the empty-list message).
+        filter_keys = ("q", "priority_filter", "tag_filter", "reminder_filter", "status_filter")
+        context["filtering"] = any((self.request.GET.get(k) or "").strip() for k in filter_keys) or \
+            self.request.GET.get("date_filter", "all") not in ("", "all")
 
         
         context["tags"] = Tag.objects.filter(user=user)
@@ -158,6 +208,12 @@ class TaskListView(LoginRequiredMixin, ListView):
                 show_form = True
             except Task.DoesNotExist:
                 pass
+
+        # "Add subtask" on a task's page opens the form with that task chosen as the parent.
+        parent_pk = self.request.GET.get("parent")
+        if show_form and not edit_pk and not hasattr(self, '_task_form') and parent_pk and parent_pk.isdigit():
+            if Task.objects.filter(pk=parent_pk, user=user).exists():
+                context["task_form"] = TaskForm(user=user, initial={"parent_task": int(parent_pk)})
 
         context["show_form"] = show_form
         context["now"] = timezone.now()
@@ -237,6 +293,73 @@ class TaskDetailView(LoginRequiredMixin, DetailView):
 
     def get_queryset(self):
         return Task.objects.filter(user=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["now"] = timezone.now()   # for the "Overdue" label
+        context["subtasks"] = self.object.child_task.order_by("finished", "due_date")
+        return context
+
+
+# Quick buttons on the task page; a custom amount can be typed too.
+LOG_TIME_MAX_MINUTES = 24 * 60
+
+
+@login_required
+@require_POST
+def log_time(request, pk):
+    """Add time spent on a task (or reset it to zero)."""
+    task = get_object_or_404(Task, pk=pk, user=request.user)
+    if request.POST.get("reset") == "1":
+        task.spent_minutes = 0
+        task.save(update_fields=["spent_minutes", "updated_at"])
+        messages.info(request, "Time spent was reset to 0.")
+        return redirect("Manager:task_detail", pk=task.pk)
+    try:
+        minutes = int(request.POST.get("minutes", ""))
+    except ValueError:
+        minutes = 0
+    if not 1 <= minutes <= LOG_TIME_MAX_MINUTES:
+        messages.error(request, f"Enter a number of minutes between 1 and {LOG_TIME_MAX_MINUTES}.")
+        return redirect("Manager:task_detail", pk=task.pk)
+    task.spent_minutes += minutes
+    task.save(update_fields=["spent_minutes", "updated_at"])
+    note = ""
+    if task.over_estimate:
+        note = f" That's more than your estimate of {task.estimated_display}."
+    messages.success(request, f"Logged {Task.format_minutes(minutes)}. Total time spent: {task.spent_display}.{note}")
+    return redirect("Manager:task_detail", pk=task.pk)
+
+
+def _safe_next(request, fallback):
+    """Go back to the page the button was on (only addresses on this site)."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+    nxt = request.POST.get("next") or ""
+    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return nxt
+    return fallback
+
+
+@login_required
+@require_POST
+def task_timer(request, pk):
+    """Start or stop a task's stopwatch. Only one stopwatch runs at a time."""
+    task = get_object_or_404(Task, pk=pk, user=request.user)
+    back = _safe_next(request, reverse_lazy("Manager:task_detail", kwargs={"pk": task.pk}))
+    if task.timer_running:
+        minutes, capped = task.stop_timer()
+        note = f" (the stopwatch ran for over {Task.TIMER_MAX_MINUTES // 60} hours, so only that much was counted)" if capped else ""
+        messages.success(request, f"⏱ Stopped. Added {Task.format_minutes(minutes)} to '{task.title}'{note}. "
+                                  f"Total time spent: {task.spent_display}.")
+    elif task.finished:
+        messages.info(request, "This task is already done.")
+    else:
+        for other in Task.objects.filter(user=request.user, timer_started_at__isnull=False).exclude(pk=task.pk):
+            minutes, _ = other.stop_timer()
+            messages.info(request, f"⏱ Stopped the stopwatch on '{other.title}' (+{Task.format_minutes(minutes)}).")
+        task.start_timer()
+        messages.success(request, f"⏱ Stopwatch started for '{task.title}'. Click the clock again to stop it.")
+    return redirect(back)
 
 
 class TaskCreateView(LoginRequiredMixin, CreateView):
@@ -323,6 +446,9 @@ def complete_task(request, pk):
                 messages.info(request, f"Here is your daily login reward: {visit_bonus} points!")
 
             first_time = not task.points_counted
+            if task.timer_running:
+                minutes, _ = task.stop_timer()
+                messages.info(request, f"⏱ The stopwatch stopped and added {Task.format_minutes(minutes)}.")
             task.finished = True
             task.completed_at = timezone.now()
             task.points_counted = True

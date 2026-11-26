@@ -121,7 +121,7 @@ body {
     display: flex;
     gap: 10px;
 }
-.detail-header .actions .btn {
+.btn {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -139,26 +139,26 @@ body {
     border: 1px solid var(--border-glass);
     backdrop-filter: blur(4px);
 }
-.detail-header .actions .btn:hover {
+.btn:hover {
     transform: translateY(-2px);
     border-color: var(--accent-1);
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
 }
-.detail-header .actions .btn-primary {
+.btn-primary {
     background: var(--accent-gradient);
     color: #0b0e1a;
     border-color: transparent;
     box-shadow: var(--shadow-glow);
 }
-.detail-header .actions .btn-primary:hover {
+.btn-primary:hover {
     box-shadow: 0 12px 50px rgba(124, 109, 240, 0.35);
 }
-.detail-header .actions .btn-danger {
+.btn-danger {
     background: rgba(248, 113, 113, 0.12);
     color: #f87171;
     border-color: rgba(248, 113, 113, 0.15);
 }
-.detail-header .actions .btn-danger:hover {
+.btn-danger:hover {
     background: rgba(248, 113, 113, 0.2);
     border-color: #f87171;
 }

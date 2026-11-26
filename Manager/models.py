@@ -29,12 +29,14 @@ class Tag(models.Model):
 
 class Task(models.Model):
     PRIORITY = (
-        ("1", "📋 Neither"),
+        ("1", "📋 No priority"),
         ("2", "⏰ Urgent, not important"),
         ("3", "🗂️ Neither urgent nor important"),
         ("4", "📌 Important, not urgent"),
         ("5", "⚡ Urgent & Important"),
     )
+    # Most important first: used for "Sort by priority" (the codes above aren't in that order).
+    PRIORITY_RANK = {"5": 1, "4": 2, "2": 3, "3": 4, "1": 5}
 
     REMINDER_OPTIONS = (
         ("none", "No Reminder"),
@@ -66,6 +68,8 @@ class Task(models.Model):
     completed_at = models.DateTimeField(null=True, blank=True)
     estimated_minutes = models.PositiveIntegerField(null=True, blank=True)
     spent_minutes = models.PositiveIntegerField(default=0)
+    # Set while the task's stopwatch is running; the time is added to spent_minutes when it stops.
+    timer_started_at = models.DateTimeField(null=True, blank=True)
     parent_task = models.ForeignKey("self" , on_delete=models.SET_NULL , null=True , blank=True , related_name="child_task")
     # The repeat schedule this task was created from (None for normal tasks).
     recurring_series = models.ForeignKey("RecurringTasks", on_delete=models.SET_NULL, null=True, blank=True, related_name="instances")
@@ -141,6 +145,73 @@ class Task(models.Model):
     def reminder_mark_sent(self):
         self.reminder_sent = True
         self.save(update_fields=["reminder_sent"])
+
+    def __str__(self):
+        return self.title
+
+    def subtree_ids(self):
+        """This task's id plus the ids of all its subtasks (at any depth)."""
+        ids, level = {self.pk}, {self.pk}
+        while level:
+            level = set(Task.objects.filter(parent_task_id__in=level).exclude(pk__in=ids).values_list("pk", flat=True))
+            ids |= level
+        return ids
+
+    @staticmethod
+    def format_minutes(minutes):
+        """75 -> '1 h 15 min', 45 -> '45 min', 120 -> '2 h'."""
+        minutes = int(minutes or 0)
+        hours, rest = divmod(minutes, 60)
+        if hours and rest:
+            return f"{hours} h {rest} min"
+        return f"{hours} h" if hours else f"{rest} min"
+
+    @property
+    def estimated_display(self):
+        return self.format_minutes(self.estimated_minutes) if self.estimated_minutes else ""
+
+    @property
+    def spent_display(self):
+        return self.format_minutes(self.spent_minutes)
+
+    @property
+    def time_progress(self):
+        """Time spent as a percentage of the estimate (capped at 100 for the bar)."""
+        if not self.estimated_minutes:
+            return 0
+        return min(100, round(self.spent_minutes * 100 / self.estimated_minutes))
+
+    @property
+    def over_estimate(self):
+        return bool(self.estimated_minutes) and self.spent_minutes > self.estimated_minutes
+
+    # ——— Stopwatch ———
+    # A forgotten stopwatch never adds more than this in one go.
+    TIMER_MAX_MINUTES = 12 * 60
+
+    @property
+    def timer_running(self):
+        return self.timer_started_at is not None
+
+    def start_timer(self, now=None):
+        if not self.timer_running:
+            self.timer_started_at = now or timezone.now()
+            self.save(update_fields=["timer_started_at", "updated_at"])
+
+    def stop_timer(self, now=None):
+        """Stop the stopwatch and add the time to spent_minutes. Returns (minutes added, capped?)."""
+        if not self.timer_running:
+            return 0, False
+        seconds = max(0, ((now or timezone.now()) - self.timer_started_at).total_seconds())
+        minutes = round(seconds / 60)
+        if seconds >= 30:
+            minutes = max(1, minutes)   # anything from 30 seconds counts as a minute
+        capped = minutes > self.TIMER_MAX_MINUTES
+        minutes = min(minutes, self.TIMER_MAX_MINUTES)
+        self.spent_minutes += minutes
+        self.timer_started_at = None
+        self.save(update_fields=["spent_minutes", "timer_started_at", "updated_at"])
+        return minutes, capped
 
 
 

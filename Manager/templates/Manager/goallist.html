@@ -11,6 +11,8 @@
 
     <!-- Font Awesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
+    <script src="{% static_v 'Manager/js/confirm-dialog.js' %}" defer></script>
     <script src="{% static_v 'Manager/js/overlay.js' %}"></script>
 
     <style>
@@ -673,10 +675,20 @@
                 <i class="fas fa-tags"></i>
                 <span class="tooltip">Add Tag</span>
             </a>
-            <a href="#">
+            <a href="{% url 'Manager:leader-board' %}">
                 <i class="fas fa-trophy"></i>
                 <span class="tooltip">Leaderboard</span>
             </a>
+            {% if request.user.is_superuser %}
+            <a href="{% url 'Manager:control_panel' %}">
+                <i class="fas fa-tools"></i>
+                <span class="tooltip">Control Panel</span>
+            </a>
+            <a href="{% url 'Manager:admin_leaderboard' %}">
+                <i class="fas fa-user-shield"></i>
+                <span class="tooltip">Admin Leaderboard</span>
+            </a>
+            {% endif %}
         </nav>
         <div class="bottom">
             <form action="{% url 'Manager:logout' %}" method="post" style="display:inline;">
@@ -796,7 +808,7 @@
                         <td data-label="Actions" style="text-align:right;">
                             <div class="actions-cell" style="justify-content:flex-end;">
                                 <a href="{% url 'Manager:goal_update' goal.pk %}" title="Edit"><i class="fas fa-pen"></i></a>
-                                <form method="post" action="{% url 'Manager:goal_delete' goal.pk %}" style="display:inline;" onsubmit="return confirm('Delete this goal?');">
+                                <form method="post" action="{% url 'Manager:goal_delete' goal.pk %}" style="display:inline;" data-confirm-title="Delete this goal?" data-confirm-item="{{ goal.title }} · {{ goal.progress_percentage }}% done" data-confirm="The goal and its progress are deleted. This can't be undone.">
                                     {% csrf_token %}
                                     <button type="submit" title="Delete"><i class="fas fa-trash-alt"></i></button>
                                 </form>

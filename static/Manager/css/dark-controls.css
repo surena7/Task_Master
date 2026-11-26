@@ -1,0 +1,15 @@
+/* Tells the browser this site is dark, so built-in parts it draws itself
+   (open dropdown lists, scrollbars, date fields, autofill) use dark colors
+   instead of white text on a white background. */
+:root { color-scheme: dark; }
+
+select option,
+select optgroup {
+    background-color: #161b2e;
+    color: #e8ecff;
+}
+select option:checked {
+    background-color: #3b3470;
+    color: #ffffff;
+}
+select option:disabled { color: #6b7aa3; }

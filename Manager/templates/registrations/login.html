@@ -15,6 +15,7 @@
 
     <!-- Font Awesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
 </head>
 <body>
 
@@ -26,7 +27,7 @@
 
         <!-- Header -->
         <div class="auth-header">
-            <a href="#" class="logo">
+            <a href="{% url 'web:home' %}" class="logo">
                 <i class="fas fa-tasks"></i>
                 <span>TaskMaster</span>
             </a>
@@ -69,7 +70,7 @@
             </div>
 
             <div style="text-align: right; margin-top: -6px;">
-                <a href="#" style="font-size: 0.8rem; color: var(--text-muted); text-decoration: none;">Forgot password?</a>
+                <a href="{% url 'Manager:password_reset' %}" style="font-size: 0.8rem; color: var(--text-muted); text-decoration: none;">Forgot password?</a>
             </div>
 
             <button type="submit" class="btn-submit">
