@@ -1388,3 +1388,52 @@ class DateTimePickerTests(TestCase):
             "start_date": self.day, "due_date": "2027-06-30"})
         goal = Goal.objects.get()
         self.assertEqual(goal.due_date.isoformat(), "2027-06-30")
+
+
+@FAST_HASHER
+class DjangoAdminThemeTests(TestCase):
+    """The restyled Django admin: theme, branding, start page and every model page."""
+
+    def setUp(self):
+        self.boss = CustomUser.objects.create_superuser(email="boss@example.test", password="Xy!12345abc")
+        self.member = CustomUser.objects.create_user(email="m@example.test", password="Xy!12345abc", scores=40)
+        self.task = Task.objects.create(user=self.member, title="T", due_date=timezone.now() + timedelta(days=1))
+        Goal.objects.create(user=self.member, title="G", progress_percentage=30)
+        Tag.objects.create(user=self.member, name="work", color="#7c6df0")
+        self.client.force_login(self.boss)
+
+    def test_login_page_is_themed(self):
+        self.client.logout()
+        resp = self.client.get("/admin/login/")
+        self.assertContains(resp, "Manager/css/admin-theme.css")
+        self.assertContains(resp, "tm-logo")
+        self.assertContains(resp, "TaskMaster Admin")
+
+    def test_start_page_has_welcome_panel_and_links(self):
+        resp = self.client.get("/admin/")
+        self.assertContains(resp, "tm-welcome")
+        self.assertContains(resp, reverse("Manager:control_panel"))
+        self.assertContains(resp, 'href="/dashboard/"')  # "View site"
+        self.assertContains(resp, "Open tasks")
+
+    def test_every_model_page_loads(self):
+        from django.contrib import admin as dj_admin
+        from django.urls import reverse as rev
+        for model in dj_admin.site._registry:
+            opts = model._meta
+            if opts.app_label != "Manager":
+                continue
+            url = rev(f"admin:{opts.app_label}_{opts.model_name}_changelist")
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+        for obj in (self.member, self.task):
+            url = rev(f"admin:Manager_{obj._meta.model_name}_change", args=[obj.pk])
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_user_list_shows_roles_and_status(self):
+        resp = self.client.get(reverse("admin:Manager_customuser_changelist"))
+        self.assertContains(resp, "Superuser")
+        self.assertContains(resp, "Active")
+
+    def test_non_staff_cannot_open_admin(self):
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)

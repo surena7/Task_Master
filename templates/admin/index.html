@@ -1,0 +1,8 @@
+{% extends "admin/index.html" %}
+{# Adds the TaskMaster welcome panel above Django's list of apps. #}
+{% load admin_extras %}
+
+{% block content %}
+{% taskmaster_welcome %}
+{{ block.super }}
+{% endblock %}
