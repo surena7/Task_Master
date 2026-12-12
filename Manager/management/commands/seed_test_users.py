@@ -4,6 +4,7 @@
     python manage.py seed_test_users --count 5  # add a different number
     python manage.py seed_test_users --delete   # remove all of them again
     python manage.py seed_test_users --rename   # give older demo players their English names
+    python manage.py seed_test_users --refresh  # keep the demo players' streaks going up to today
 
 Test users have emails ending in @example.test so they are easy to spot and
 remove. They all share the password below (for logging in as one of them).
@@ -57,9 +58,15 @@ class Command(BaseCommand):
         parser.add_argument("--delete", action="store_true", help="Delete all test users instead.")
         parser.add_argument("--rename", action="store_true",
                             help="Give demo players from older versions their English names (keeps their points).")
+        parser.add_argument("--refresh", action="store_true",
+                            help="Bring the demo players' streaks up to today, as if they kept completing a task every day.")
 
-    def handle(self, *args, count, delete, rename, **options):
+    def handle(self, *args, count, delete, rename, refresh, **options):
         test_users = CustomUser.objects.filter(email__endswith=f"@{TEST_DOMAIN}")
+
+        if refresh:
+            self.refresh_streaks()
+            return
 
         if rename:
             done = 0
@@ -124,3 +131,21 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"Added {len(created)} test user(s). Remove them with: python manage.py seed_test_users --delete"
         ))
+
+    def refresh_streaks(self):
+        """Demo players with a streak "keep going": their streak grows by the days that passed,
+        and their last day becomes today (every 4th one yesterday, so their flame is at risk)."""
+        today = timezone.localdate()
+        emails = {f"{handle_for(f, l)}@{TEST_DOMAIN}": i for i, (f, l) in enumerate(NAMES)}
+        emails.update({f"{old}@{TEST_DOMAIN}": i for i, old in enumerate(OLD_NAMES)})
+        updated = 0
+        for user in CustomUser.objects.filter(email__in=emails, current_streak__gt=0, last_streak_date__isnull=False):
+            target = today - timedelta(days=1) if emails[user.email] % 4 == 3 else today
+            gap = (target - user.last_streak_date).days
+            if gap <= 0:
+                continue
+            streak = user.current_streak + gap
+            CustomUser.objects.filter(pk=user.pk).update(
+                current_streak=streak, longest_streak=max(user.longest_streak, streak), last_streak_date=target)
+            updated += 1
+        self.stdout.write(self.style.SUCCESS(f"Brought {updated} demo player streak(s) up to date."))

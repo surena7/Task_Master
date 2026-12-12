@@ -2623,3 +2623,22 @@ class DemoPlayersTests(TestCase):
                          ("michael.turner", "michael.turner@example.test", "Michael Turner", 200))
         mine.refresh_from_db()
         self.assertEqual(mine.email, "friend@gmail.example")      # real accounts are never touched
+
+    def test_refresh_keeps_demo_streaks_going(self):
+        import io
+        from datetime import timedelta
+        from django.core.management import call_command
+        from django.utils import timezone
+        today = timezone.localdate()
+        demo = CustomUser.objects.create_user(email="emily.carter@example.test", password="Xy!12345abc")
+        CustomUser.objects.filter(pk=demo.pk).update(current_streak=10, longest_streak=10,
+                                                     last_streak_date=today - timedelta(days=5))
+        real = CustomUser.objects.create_user(email="friend@gmail.example", password="Xy!12345abc")
+        CustomUser.objects.filter(pk=real.pk).update(current_streak=3, last_streak_date=today - timedelta(days=5))
+        call_command("seed_test_users", refresh=True, stdout=io.StringIO())
+        demo.refresh_from_db(); real.refresh_from_db()
+        self.assertEqual((demo.streak, demo.longest_streak, demo.last_streak_date), (15, 15, today))
+        self.assertEqual(real.streak, 0)                            # real accounts keep their honest streak
+        call_command("seed_test_users", refresh=True, stdout=io.StringIO())
+        demo.refresh_from_db()
+        self.assertEqual(demo.current_streak, 15)                   # running it again the same day changes nothing

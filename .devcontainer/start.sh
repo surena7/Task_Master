@@ -30,6 +30,10 @@ python manage.py migrate --noinput > live/migrate.log 2>&1 || { echo "Database s
 pkill -f "manage.py runserver 0.0.0.0:8000" 2>/dev/null
 setsid nohup python manage.py runserver 0.0.0.0:8000 --insecure --noreload > live/server.log 2>&1 < /dev/null &
 
+# Demo players keep their streaks (brought up to date now and every hour).
+pkill -f "keep_streaks.sh" 2>/dev/null
+setsid nohup bash .devcontainer/keep_streaks.sh > live/streaks.log 2>&1 < /dev/null &
+
 # Anyone with the link may open it (by default only you could).
 if [ -n "${CODESPACE_NAME:-}" ]; then
     for i in 1 2 3 4 5 6; do
