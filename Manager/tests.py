@@ -2598,3 +2598,28 @@ class LocalIconsTests(TestCase):
             with self.assertRaisesMessage(CommandError, "couldn't be downloaded"):
                 call_command("install_icons", stdout=io.StringIO())
             self.assertFalse((pathlib.Path(d) / "static/vendor/fontawesome").exists())
+
+
+class DemoPlayersTests(TestCase):
+    """seed_test_users makes demo players with real-sounding English names."""
+
+    def test_seed_uses_english_names(self):
+        import io
+        from django.core.management import call_command
+        call_command("seed_test_users", count=3, stdout=io.StringIO())
+        users = CustomUser.objects.filter(email__endswith="@example.test").order_by("date_joined")
+        self.assertEqual([(u.username, u.get_full_name()) for u in users],
+                         [("emily.carter", "Emily Carter"), ("james.wilson", "James Wilson"), ("olivia.bennett", "Olivia Bennett")])
+
+    def test_rename_older_demo_players_keeps_their_points(self):
+        import io
+        from django.core.management import call_command
+        old = CustomUser.objects.create_user(email="reza@example.test", password="Xy!12345abc", scores=200)
+        CustomUser.objects.filter(pk=old.pk).update(username="rezakarimi", first_name="Reza", last_name="Karimi")
+        mine = CustomUser.objects.create_user(email="friend@gmail.example", password="Xy!12345abc")
+        call_command("seed_test_users", rename=True, stdout=io.StringIO())
+        old.refresh_from_db()
+        self.assertEqual((old.username, old.email, old.get_full_name(), old.scores),
+                         ("michael.turner", "michael.turner@example.test", "Michael Turner", 200))
+        mine.refresh_from_db()
+        self.assertEqual(mine.email, "friend@gmail.example")      # real accounts are never touched
