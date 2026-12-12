@@ -63,6 +63,8 @@ class Task(models.Model):
     # When the reminder should go out (worked out in save(); None = no reminder).
     reminder_at = models.DateTimeField(null=True, blank=True, db_index=True)
     reminder_sent = models.BooleanField(default=False)
+    # When delivery failed for a moment (no network, push service busy): when to try again.
+    reminder_next_try = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -119,9 +121,10 @@ class Task(models.Model):
             new_at = self.compute_reminder_at()
             if new_at != getattr(self, "_saved_reminder_at", None):
                 self.reminder_sent = False  # a new reminder time goes out again
+                self.reminder_next_try = None
             self.reminder_at = new_at
             if update_fields is not None:
-                kwargs["update_fields"] = set(update_fields) | {"reminder_at", "reminder_sent"}
+                kwargs["update_fields"] = set(update_fields) | {"reminder_at", "reminder_sent", "reminder_next_try"}
         super().save(*args, **kwargs)
         self._saved_reminder_at = self.reminder_at
 
@@ -400,17 +403,20 @@ class RecurringTasks(models.Model):
     def spawn_due(cls, user=None, now=None):
         """Create every task whose scheduled day has arrived. Returns the new tasks."""
         now = now or timezone.now()
-        start_of_tomorrow = cls.appear_at(now) + timedelta(days=1)
+        # Rough pre-filter with one spare day, because "tomorrow" starts at a different moment
+        # in every time zone; each series then decides on its owner's own calendar.
+        start_of_tomorrow = cls.appear_at(now) + timedelta(days=2)
         qs = cls.objects.filter(
             is_active=True,
             next_occurrence__isnull=False,
             next_occurrence__lt=start_of_tomorrow,
-        )
+        ).select_related("user")
         if user is not None:
             qs = qs.filter(user=user)
         created = []
         for rec in qs:
-            task = rec.spawn_if_due(now)
+            with timezone.override(rec.user.tzinfo if rec.user.timezone else timezone.get_current_timezone()):
+                task = rec.spawn_if_due(now)
             if task:
                 created.append(task)
         return created
@@ -516,6 +522,17 @@ class CustomUser(AbstractUser):
     # Guided tour for new users: None = not finished or skipped yet (starts automatically).
     tutorial_completed_at = models.DateTimeField(null=True, blank=True)
     tutorial_skipped = models.BooleanField(default=False)
+    # The user's own time zone (e.g. "Asia/Tehran"), reported by their browser. Dates and times
+    # they type are read in this zone, and reminders sent in the background are worded in it.
+    timezone = models.CharField(max_length=64, blank=True, default="")
+    # Email the reminder when no phone/computer could receive the notification.
+    email_reminders = models.BooleanField(default=True)
+
+    @property
+    def tzinfo(self):
+        """The user's time zone (falls back to the site's TIME_ZONE)."""
+        from Manager.timezones import zone_or_default
+        return zone_or_default(self.timezone)
 
     ROLE_MEMBER, ROLE_STAFF, ROLE_SUPERUSER = "member", "staff", "superuser"
     ROLE_CHOICES = [

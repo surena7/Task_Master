@@ -15,6 +15,7 @@ from .forms import (
 )
 from .achievements import ACHIEVEMENTS, achievement_overview, check_achievements
 from .models import CustomUser, Goal, RecurringTasks, Task
+from .reminder_check import email_reminders_available
 
 
 def leaderboard_place(user):
@@ -74,6 +75,9 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             "recurring_count": RecurringTasks.objects.filter(user=user, is_active=True).count(),
             "recent_done": tasks.filter(finished=True).order_by("-completed_at", "-pk")[:5],
             "devices": user.push_subscriptions.all(),
+            "email_reminders_available": email_reminders_available(),
+            "time_zone": timezone.get_current_timezone_name(),
+            "local_now": timezone.localtime(),
             "is_last_superuser": user.is_superuser and not CustomUser.objects.filter(
                 is_superuser=True, is_active=True).exclude(pk=user.pk).exists(),
         })
@@ -81,6 +85,13 @@ class ProfileView(LoginRequiredMixin, TemplateView):
 
     def post(self, request, *args, **kwargs):
         name = request.POST.get("form")
+        if name == "reminder_email":
+            on = request.POST.get("email_reminders") == "on"
+            request.user.email_reminders = on
+            request.user.save(update_fields=["email_reminders"])
+            messages.success(request, "Reminder emails are on: when no device can show a reminder, it's emailed to you."
+                             if on else "Reminder emails are off. Reminders only go to your devices.")
+            return redirect(f"{request.path}?section=notifications")
         if name not in self.FORMS:
             return redirect("Manager:profile")
         user = request.user

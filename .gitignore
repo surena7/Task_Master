@@ -3,3 +3,8 @@
 __pycache__/
 # Web Push private key (create with: python manage.py generate_vapid_keys)
 vapid_keys.json
+# Mail account for "Forgot password?" emails (copy email_settings.example.json)
+email_settings.json
+# Going live from this PC (go_live.bat): secret key and logs
+.secret_key
+live/

@@ -1,113 +1,61 @@
 <!DOCTYPE html>
-{% load static %}{% load static_version %}
+{% load static_version %}
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Task Master · Login</title>
-
-    <link rel="stylesheet" href="{% static_v 'Manager/css/login_signup.css' %}">
-
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
-
-    <!-- Font Awesome 6 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
-    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
+    {% include "registrations/_auth_head.html" %}
+    <title>Log in · TaskMaster</title>
 </head>
-<body>
+<body class="auth">
+    <main class="auth-container">
+        {% include "registrations/_auth_logo.html" %}
 
-    <!-- Ambient Glow -->
-    <div class="glow-orb glow-orb--1"></div>
-    <div class="glow-orb glow-orb--2"></div>
+        <div class="auth-card">
+            <h1>Log in</h1>
+            <p class="subtitle">Your list is right where you left it.</p>
 
-    <div class="auth-container">
+            <form class="auth-form" id="loginForm" method="POST" action="{% url 'Manager:login' %}">
+                {% csrf_token %}
 
-        <!-- Header -->
-        <div class="auth-header">
-            <a href="{% url 'web:home' %}" class="logo">
-                <i class="fas fa-tasks"></i>
-                <span>TaskMaster</span>
-            </a>
-            <p class="subtitle">Organize, prioritize, achieve.</p>
+                {% if form.non_field_errors %}
+                <div class="auth-alert" role="alert">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <div>{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="id_username">Email</label>
+                    <div class="input-wrap">
+                        <i class="far fa-envelope"></i>
+                        {{ form.username }}
+                    </div>
+                    <div class="error-message" id="loginUsernameError">Please enter your email.</div>
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="id_password">Password</label>
+                        <a href="{% url 'Manager:password_reset' %}">Forgot password?</a>
+                    </div>
+                    <div class="input-wrap">
+                        <i class="fas fa-lock"></i>
+                        {{ form.password }}
+                        <button type="button" class="toggle-password" aria-label="Show or hide the password">
+                            <i class="far fa-eye"></i>
+                        </button>
+                    </div>
+                    <div class="error-message" id="loginPasswordError">Password is required.</div>
+                </div>
+
+                <button type="submit" class="btn-submit">Log in</button>
+            </form>
         </div>
 
-                <div class="auth-tabs" role="tablist">
-            <button class="active" data-tab="login" role="tab" aria-selected="true">Welcome back — let's get things done</button>
+        <div class="auth-footer">
+            Don't have an account? <a href="{% url 'Manager:register' %}">Sign up</a>
         </div>
-
-        <form class="auth-form active" id="loginForm" method="POST" action="{% url 'Manager:login' %}">
-            {% csrf_token %}
-
-            {% if form.non_field_errors %}
-            <div role="alert" style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin-bottom:16px;border-radius:12px;font-size:.85rem;line-height:1.45;background:rgba(248,113,113,.10);border:1px solid rgba(248,113,113,.35);color:#fca5a5;">
-                <i class="fas fa-exclamation-circle" style="margin-top:2px;"></i>
-                <div>{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
-            </div>
-            {% endif %}
-
-            <div class="form-group">
-                <label for="id_username">Email</label>
-                <div class="input-wrap">
-                    <i class="fas fa-envelope"></i>
-                    {{ form.username }}
-                </div>
-                <div class="error-message" id="loginEmailError">Please enter a valid email.</div>
-            </div>
-
-            <div class="form-group">
-                <label for="id_password">Password</label>
-                <div class="input-wrap">
-                    <i class="fas fa-lock"></i>
-                    {{ form.password }}
-                    <button type="button" class="toggle-password" aria-label="Toggle password visibility">
-                        <i class="fas fa-eye"></i>
-                    </button>
-                </div>
-                <div class="error-message" id="loginPasswordError">Password is required.</div>
-            </div>
-
-            <div style="text-align: right; margin-top: -6px;">
-                <a href="{% url 'Manager:password_reset' %}" style="font-size: 0.8rem; color: var(--text-muted); text-decoration: none;">Forgot password?</a>
-            </div>
-
-            <button type="submit" class="btn-submit">
-                <i class="fas fa-arrow-right-to-bracket"></i> Log In
-            </button>
-
-            <div class="auth-footer">
-                Don't have an account? <a href="{% url 'Manager:register' %}">Sign Up</a>
-            </div>
-        </form>
-
-    </div>
+    </main>
 
     <script src="{% static_v 'Manager/js/login.js' %}"></script>
-
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

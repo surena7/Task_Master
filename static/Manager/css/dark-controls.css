@@ -1,15 +1,20 @@
-/* Tells the browser this site is dark, so built-in parts it draws itself
-   (open dropdown lists, scrollbars, date fields, autofill) use dark colors
-   instead of white text on a white background. */
+/* Form controls the browser draws itself (open dropdown lists, date fields, scrollbars,
+   autofill) follow the page: light by default, dark when the device uses dark mode.
+   (Kept under its old file name because every page already links it.) */
 :root { color-scheme: dark; }
 
 select option,
 select optgroup {
-    background-color: #161b2e;
-    color: #e8ecff;
+    background-color: var(--surface, Canvas);
+    color: var(--text, CanvasText);
 }
-select option:checked {
-    background-color: #3b3470;
-    color: #ffffff;
+select option:checked { background-color: var(--accent-soft, Highlight); }
+select option:disabled { color: var(--text-3, GrayText); }
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text, inherit);
+    -webkit-box-shadow: 0 0 0 1000px var(--surface, Canvas) inset;
+    caret-color: var(--text, inherit);
 }
-select option:disabled { color: #6b7aa3; }

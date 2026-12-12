@@ -1,111 +1,83 @@
 <!DOCTYPE html>
-{% load static %}{% load static_version %}
+{% load static_version %}
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Task Master · Sign Up</title>
-
-    <link rel="stylesheet" href="{% static_v 'Manager/css/login_signup.css' %}">
-
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
-
-    <!-- Font Awesome 6 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
-    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
+    {% include "registrations/_auth_head.html" %}
+    <title>Sign up · TaskMaster</title>
 </head>
-<body>
+<body class="auth">
+    <main class="auth-container">
+        {% include "registrations/_auth_logo.html" %}
 
-    <!-- Ambient Glow -->
-    <div class="glow-orb glow-orb--1"></div>
-    <div class="glow-orb glow-orb--2"></div>
+        <div class="auth-card">
+            <h1>Create your account</h1>
+            <p class="subtitle">Free. Email and a password, that's all.</p>
 
-    <div class="auth-container">
+            <form class="auth-form" id="signupForm" method="post" action="{% url 'Manager:register' %}">
+                {% csrf_token %}
 
-        <!-- Header -->
-        <div class="auth-header">
-            <a href="{% url 'web:home' %}" class="logo">
-                <i class="fas fa-tasks"></i>
-                <span>TaskMaster</span>
-            </a>
-            <p class="subtitle">Organize, prioritize, achieve.</p>
-        </div>
+                {% if form.non_field_errors %}
+                <div class="auth-alert" role="alert"><i class="fas fa-circle-exclamation"></i><div>{{ form.non_field_errors|join:" " }}</div></div>
+                {% endif %}
 
-        <!-- Tabs (login tab disabled) -->
-        <div class="auth-tabs" role="tablist">
-            <button class="active" data-tab="signup" role="tab" aria-selected="true">Join now — organize, prioritize, succeed</button>
-        </div>
-
-        <!-- ====== Sign-up form ====== -->
-        <form class="auth-form active" id="signupForm" method="post" action="#">
-            {% csrf_token %}
-
-            <div class="form-group">
-                <label for="signupEmail">Email Address</label>
-                <div class="input-wrap">
-                    <i class="fas fa-envelope"></i>
-                    {{form.email}}
+                <div class="form-group">
+                    <label for="{{ form.email.id_for_label }}">Email</label>
+                    <div class="input-wrap">
+                        <i class="far fa-envelope"></i>
+                        {{ form.email }}
+                    </div>
+                    {% if form.email.errors %}<div class="field-errors">{{ form.email.errors|join:" " }}</div>{% endif %}
+                    <div class="error-message" id="signupEmailError">Please enter a valid email.</div>
                 </div>
-                <div class="error-message" id="signupEmailError">Please enter a valid email.</div>
-            </div>
 
-               <div class="form-group">
-                    <label for="id_password1">Password</label>
+                <div class="form-group">
+                    <label for="{{ form.password1.id_for_label }}">Password</label>
                     <div class="input-wrap">
                         <i class="fas fa-lock"></i>
                         {{ form.password1 }}
-                        <button type="button" class="toggle-password" aria-label="Toggle password visibility">
-                            <i class="fas fa-eye"></i>
+                        <button type="button" class="toggle-password" aria-label="Show or hide the password">
+                            <i class="far fa-eye"></i>
                         </button>
                     </div>
+                    {% if form.password1.errors %}<div class="field-errors">{{ form.password1.errors|join:" " }}</div>{% endif %}
 
-
-                    <!-- Password requirements checklist -->
                     <div class="password-requirements" id="passwordRequirements">
-                        <div class="requirements-title">
-                            <i class="fas fa-shield-alt"></i> Your password must contain:
-                        </div>
+                        <div class="requirements-title">Your password needs:</div>
                         <ul>
                             <li data-rule="minLength"><i class="fas fa-circle"></i> At least 8 characters</li>
-                            <li data-rule="hasUpper"><i class="fas fa-circle"></i> One uppercase letter (A–Z)</li>
-                            <li data-rule="hasLower"><i class="fas fa-circle"></i> One lowercase letter (a–z)</li>
-                            <li data-rule="hasNumber"><i class="fas fa-circle"></i> One number (0–9)</li>
-                            <li data-rule="hasSpecial"><i class="fas fa-circle"></i> One special character (!@#$%^&*)</li>
-                            <li data-rule="noPasswordWord"><i class="fas fa-circle"></i> Not contain the word "password"</li>
-                            <li data-rule="noEmailUsername"><i class="fas fa-circle"></i> Not contain your email username</li>
+                            <li data-rule="hasUpper"><i class="fas fa-circle"></i> An uppercase letter (A–Z)</li>
+                            <li data-rule="hasLower"><i class="fas fa-circle"></i> A lowercase letter (a–z)</li>
+                            <li data-rule="hasNumber"><i class="fas fa-circle"></i> A number (0–9)</li>
+                            <li data-rule="hasSpecial"><i class="fas fa-circle"></i> A symbol (!@#$%^&amp;*)</li>
+                            <li data-rule="noPasswordWord"><i class="fas fa-circle"></i> No word "password"</li>
+                            <li data-rule="noEmailUsername"><i class="fas fa-circle"></i> Not the first part of your email</li>
                         </ul>
                     </div>
-
                     <div class="error-message" id="signupPassword1Error">Password must be at least 8 characters.</div>
                 </div>
 
-            <div class="form-group">
-                <label for="signupPassword2">Confirm Password</label>
-                <div class="input-wrap">
-                    <i class="fas fa-check-circle"></i>
-                    {{form.password2}}
-                    <button type="button" class="toggle-password" aria-label="Toggle password visibility">
-                        <i class="fas fa-eye"></i>
-                    </button>
+                <div class="form-group">
+                    <label for="{{ form.password2.id_for_label }}">Confirm password</label>
+                    <div class="input-wrap">
+                        <i class="fas fa-lock"></i>
+                        {{ form.password2 }}
+                        <button type="button" class="toggle-password" aria-label="Show or hide the password">
+                            <i class="far fa-eye"></i>
+                        </button>
+                    </div>
+                    {% if form.password2.errors %}<div class="field-errors">{{ form.password2.errors|join:" " }}</div>{% endif %}
+                    <div class="error-message" id="signupPassword2Error">Passwords do not match.</div>
                 </div>
-                <div class="error-message" id="signupPassword2Error">Passwords do not match.</div>
-            </div>
 
-            <button type="submit" class="btn-submit">
-                <i class="fas fa-user-plus"></i> Create Account
-            </button>
+                <button type="submit" class="btn-submit">Create account</button>
+            </form>
+        </div>
 
-            <div class="auth-footer">
-                Already have an account? <a href="{% url "Manager:login" %}">Log In</a>
-            </div>
-        </form>
-
-    </div>
+        <div class="auth-footer">
+            Already have an account? <a href="{% url 'Manager:login' %}">Log in</a>
+        </div>
+    </main>
 
     <script src="{% static_v 'Manager/js/signup.js' %}"></script>
-
 </body>
 </html>

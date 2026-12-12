@@ -9,20 +9,20 @@
         .profile .email { color: var(--text-secondary); font-size: .9rem; margin-top: 2px; }
         .profile .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 
-        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
         .list { list-style: none; }
         .list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-glass); font-size: .85rem; }
         .list li:last-child { border-bottom: none; }
         .list .title { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .list .meta { font-size: .75rem; color: var(--text-muted); margin-top: 2px; }
         .list .right { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
-        .progress { width: 80px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.07); overflow: hidden; }
-        .progress span { display: block; height: 100%; background: var(--accent-gradient); }
+        .progress { width: 80px; height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+        .progress span { display: block; height: 100%; background: var(--accent); }
         .empty { color: var(--text-muted); font-size: .85rem; padding: 8px 0; }
         dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; font-size: .85rem; }
         dl.facts dt { color: var(--text-muted); }
-        .manage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-        .manage-box { border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 14px; background: rgba(255,255,255,.02); }
+        .manage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+        .manage-box { border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 14px; background: var(--surface-2); }
         .manage-box.danger-zone { border-color: rgba(248,113,113,.3); }
         .manage-title { font-weight: 600; font-size: .88rem; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; }
         .manage-title i { color: var(--accent-2); }
@@ -62,7 +62,7 @@
     <div class="card" style="margin-bottom:16px;">
         <h3><i class="fas fa-tools"></i> Manage {{ member.username }}</h3>
         {% if not member.is_active %}
-            <div style="padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:.85rem;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.3);color:#fca5a5;">
+            <div style="padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:.85rem;background:var(--danger-soft);color:var(--danger);">
                 <i class="fas fa-ban"></i> This account is {% if member.is_banned %}banned since {{ member.banned_at|date:"M d, Y H:i" }}{% else %}inactive{% endif %}.
                 {% if member.ban_reason %}Reason: {{ member.ban_reason }}{% endif %}
             </div>

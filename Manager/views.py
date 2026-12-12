@@ -11,7 +11,7 @@ from Manager.models import Announcement, Task, Tag
 from Manager.forms import *
 from datetime import datetime, timedelta
 from django.contrib.auth import login, authenticate
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordResetView
 from django.views.generic import CreateView
 from .forms import CustomRegisterForm, CustomLoginForm
 from django.contrib.auth import login
@@ -97,13 +97,15 @@ class TaskListView(LoginRequiredMixin, ListView):
 
         
         date_filter = self.request.GET.get("date_filter")
+        # "Today" is the user's calendar day (their time zone), not the server's.
+        today = timezone.localdate()
         if date_filter == "today":
-            queryset = queryset.filter(due_date__date=now.date())
+            queryset = queryset.filter(due_date__date=today)
         elif date_filter == "tomorrow":
-            tomorrow = now.date() + timedelta(days=1)
+            tomorrow = today + timedelta(days=1)
             queryset = queryset.filter(due_date__date=tomorrow)
         elif date_filter == "this week":
-            start_week = now.date() - timedelta(days=now.weekday())
+            start_week = today - timedelta(days=today.weekday())
             end_week = start_week + timedelta(days=6)
             queryset = queryset.filter(due_date__date__range=[start_week, end_week])
         elif date_filter == "overdue":
@@ -827,6 +829,24 @@ class RegisterView(CreateView) :
     
     
     
+class ResetPasswordView(PasswordResetView):
+    """'Forgot password?': emails a one-time link (plain text plus a nicer HTML version)."""
+    form_class = ResetPasswordForm
+    template_name = "registrations/password_reset_form.html"
+    email_template_name = "registrations/password_reset_email.txt"
+    html_email_template_name = "registrations/password_reset_email.html"
+    subject_template_name = "registrations/password_reset_subject.txt"
+    success_url = reverse_lazy("Manager:password_reset_done")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if form.send_failed:
+            # Don't pretend it worked: the person would wait for an email that never comes.
+            form.add_error(None, "We couldn't send the email right now. Please try again in a few minutes.")
+            return self.render_to_response(self.get_context_data(form=form))
+        return response
+
+
 class CustomLoginView(LoginView) :
     form_class = CustomLoginForm
     template_name = "registrations/login.html"

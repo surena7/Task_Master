@@ -953,9 +953,13 @@ class PushSendingTests(TestCase):
         from .reminder_check import check_and_send_reminders
         fake_sub(self.user)
         webpush.side_effect = WebPushException("gone", response=mock.Mock(status_code=410))
-        self.due_task()
-        self.assertEqual(check_and_send_reminders(self.now + timedelta(seconds=1)), (1, 0))
+        task = self.due_task()
+        # The only device is gone for good and email is off here: nothing could take it, so it is not retried.
+        self.assertEqual(check_and_send_reminders(self.now + timedelta(seconds=1)), (0, 0))
         self.assertFalse(PushSubscription.objects.exists())
+        task.refresh_from_db()
+        self.assertTrue(task.reminder_sent)
+        self.assertIsNone(task.reminder_next_try)
 
     @mock.patch("Manager.push.webpush")
     def test_management_command_once(self, webpush):
@@ -964,7 +968,7 @@ class PushSendingTests(TestCase):
         self.due_task(due_date=self.now - timedelta(minutes=1), reminder_type="on_time")
         out = StringIO()
         call_command("send_reminders", stdout=out)
-        self.assertIn("1 reminder(s) sent to 1 device(s)", out.getvalue())
+        self.assertIn("1 reminder(s) delivered to 1 device(s)", out.getvalue())
 
     @override_settings(VAPID_PUBLIC_KEY="", VAPID_PRIVATE_KEY="")
     @mock.patch("Manager.push.webpush")
@@ -972,7 +976,7 @@ class PushSendingTests(TestCase):
         from .reminder_check import check_and_send_reminders
         fake_sub(self.user)
         self.due_task()
-        self.assertEqual(check_and_send_reminders(self.now + timedelta(seconds=1)), (1, 0))
+        self.assertEqual(check_and_send_reminders(self.now + timedelta(seconds=1)), (0, 0))
         webpush.assert_not_called()
 
 
@@ -1864,3 +1868,733 @@ class DarkControlsTests(TestCase):
         from django.contrib.staticfiles import finders
         js = open(finders.find("Manager/js/datetime-picker.js"), encoding="utf-8").read()
         self.assertNotIn('dtp-ico"><i class="far', js)
+
+
+@FAST_HASHER
+class ResponsiveLayoutTests(TestCase):
+    """Guards for the phone / tablet layout fixes (the layouts themselves were checked in a browser)."""
+
+    @staticmethod
+    def css(path):
+        from django.contrib.staticfiles import finders
+        with open(finders.find(path), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_sidebar_pages_load_the_phone_stylesheet_after_their_own_styles(self):
+        user = CustomUser.objects.create_user(email="phone@example.test", password="Xy!12345abc")
+        self.client.force_login(user)
+        task = Task.objects.create(user=user, title="T", due_date=timezone.now() + timedelta(days=1))
+        for url in (reverse("Manager:dashboard"), reverse("Manager:goallist"), reverse("Manager:goal_create"),
+                    reverse("Manager:recurring_create", args=[task.pk])):
+            html = self.client.get(url).content.decode()
+            self.assertIn("app-mobile.css", html, url)
+            # linked after the page's own <style>, so its rules win on small screens
+            self.assertGreater(html.index("app-mobile.css"), html.rindex("</style>", 0, html.index("</head>")), url)
+
+    def test_home_page_phone_rules_come_after_the_rules_they_change(self):
+        css = self.css("web/css/base.css")
+        base = css.index(".features-grid {")
+        self.assertGreater(css.index(".features-grid { grid-template-columns: 1fr;"), base)
+        self.assertGreater(css.index(".features-grid { grid-template-columns: repeat(2, 1fr); }"), base)
+
+    def test_public_header_stays_on_one_row(self):
+        css = self.css("web/css/base.css")
+        self.assertNotIn("flex-wrap: wrap;\n        gap: 12px;\n        justify-content: center;", css)
+
+    def test_leaderboard_has_phone_rules(self):
+        user = CustomUser.objects.create_user(email="lbp@example.test", password="Xy!12345abc")
+        self.client.force_login(user)
+        html = self.client.get(reverse("Manager:leader-board")).content.decode()
+        self.assertIn("@media (max-width: 640px)", html)
+
+    def test_no_grid_column_is_wider_than_a_phone(self):
+        import re, pathlib
+        from django.conf import settings
+        root = pathlib.Path(settings.BASE_DIR)
+        files = list((root / "Manager/templates/Manager").glob("*.html")) + list((root / "static/Manager/css").glob("*.css")) \
+            + [root / "static/web/css/base.css"]
+        for f in files:
+            for m in re.finditer(r"minmax\((\d+)px", f.read_text(encoding="utf-8")):
+                self.assertLessEqual(int(m.group(1)), 240, f"{f.name}: minmax({m.group(1)}px …) is wider than a small phone")
+
+
+@FAST_HASHER
+class SmallScreenFixTests(TestCase):
+    """Second round of phone fixes: sideways phones, pop-ups, long names, achievements collapse."""
+
+    @staticmethod
+    def static_text(path):
+        from django.contrib.staticfiles import finders
+        with open(finders.find(path), encoding="utf-8") as fh:
+            return fh.read()
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="small@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+
+    def test_short_screens_get_the_top_bar(self):
+        self.assertIn("@media (max-width: 768px), (max-height: 500px)", self.static_text("Manager/css/app-mobile.css"))
+        html = self.client.get(reverse("Manager:profile")).content.decode()
+        self.assertIn("@media (max-width: 700px), (max-height: 500px)", html)
+
+    def test_pop_ups_never_taller_than_the_screen(self):
+        self.assertIn(".dtp-pop { max-height: calc(100vh - 24px)", self.static_text("Manager/css/datetime-picker.css"))
+        self.assertIn(".tm-card { max-height: calc(100vh - 24px)", self.static_text("Manager/css/tour.css"))
+        self.assertIn(".ach-unlock-card { max-height: calc(100vh - 24px)", self.static_text("Manager/css/achievements.css"))
+        self.assertIn("max-height:calc(100vh - 32px)", self.static_text("Manager/js/confirm-dialog.js"))
+        self.assertIn("always fully on screen", self.static_text("Manager/js/datetime-picker.js"))
+
+    def test_locked_achievements_stay_collapsed(self):
+        # The settings note used to share the "locked" class with locked achievements,
+        # which made every locked achievement ignore "Show all".
+        html = self.client.get(reverse("Manager:profile")).content.decode()
+        self.assertNotRegex(html, r"\n\s*\.locked \{")
+        self.assertNotIn('<div class="locked">', html)
+
+    def test_long_words_wrap(self):
+        self.user.username = "A" * 60
+        self.user.save()
+        html = self.client.get(reverse("Manager:profile")).content.decode()
+        self.assertIn("overflow-wrap: anywhere", html)
+        self.assertIn("overflow-wrap: anywhere", self.static_text("Manager/css/app-mobile.css"))
+        self.assertIn("overflow-wrap: anywhere", self.static_text("Manager/css/detail.css"))
+
+    def test_tour_texts_work_on_phones(self):
+        js = self.static_text("Manager/js/tour.js")
+        self.assertNotIn("at the bottom of the sidebar open this page", js)
+        self.assertIn("top-right on a phone", js)
+        self.assertIn("tm-sheet", js)
+
+
+# ---------- Real SMTP delivery (a tiny local mail server, no internet needed) ----------
+import socketserver
+import threading
+
+
+class _FakeSMTPHandler(socketserver.StreamRequestHandler):
+    """Just enough SMTP for Python's smtplib: stores every message it receives."""
+
+    def reply(self, line):
+        self.wfile.write((line + "\r\n").encode())
+
+    def handle(self):
+        self.reply("220 fake-smtp ready")
+        mail_from, rcpts = None, []
+        while True:
+            raw = self.rfile.readline()
+            if not raw:
+                return
+            line = raw.decode("utf-8", "replace").rstrip("\r\n")
+            cmd = line[:4].upper()
+            if cmd in ("EHLO", "HELO"):
+                self.reply("250-fake-smtp" if cmd == "EHLO" else "250 fake-smtp")
+                if cmd == "EHLO":
+                    self.reply("250-AUTH PLAIN LOGIN")
+                    self.reply("250 8BITMIME")
+            elif cmd == "AUTH":
+                if self.server.reject_login:
+                    self.reply("535 5.7.8 Username and Password not accepted")
+                else:
+                    self.server.logins.append(line)
+                    self.reply("235 2.7.0 Accepted")
+            elif cmd == "MAIL":
+                mail_from, rcpts = line, []
+                self.reply("250 OK")
+            elif cmd == "RCPT":
+                rcpts.append(line.split(":", 1)[1].strip().strip("<>"))
+                self.reply("250 OK")
+            elif cmd == "DATA":
+                self.reply("354 End data with <CR><LF>.<CR><LF>")
+                data = []
+                while True:
+                    part = self.rfile.readline()
+                    if part in (b".\r\n", b".\n", b""):
+                        break
+                    data.append(part)
+                self.server.messages.append({"from": mail_from, "to": rcpts, "data": b"".join(data)})
+                self.reply("250 OK queued")
+            elif cmd == "QUIT":
+                self.reply("221 Bye")
+                return
+            else:
+                self.reply("250 OK")
+
+
+class FakeSMTPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(self, reject_login=False):
+        super().__init__(("127.0.0.1", 0), _FakeSMTPHandler)
+        self.messages, self.logins, self.reject_login = [], [], reject_login
+        self.thread = threading.Thread(target=self.serve_forever, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.shutdown()
+        self.server_close()
+
+    @property
+    def port(self):
+        return self.server_address[1]
+
+    def parsed(self, i=0):
+        import email
+        from email import policy
+        return email.message_from_bytes(self.messages[i]["data"], policy=policy.default)
+
+
+@FAST_HASHER
+class RealEmailDeliveryTests(TestCase):
+    """The reset email really travels over SMTP: login, sender, both versions, and a working link."""
+
+    def smtp_settings(self, port, **extra):
+        return override_settings(
+            EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+            EMAIL_HOST="127.0.0.1", EMAIL_PORT=port, EMAIL_USE_TLS=False, EMAIL_USE_SSL=False,
+            EMAIL_HOST_USER="sender@example.test", EMAIL_HOST_PASSWORD="app-password", EMAIL_TIMEOUT=5,
+            DEFAULT_FROM_EMAIL="TaskMaster <sender@example.test>", **extra)
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="reset-me@example.test", password="Xy!12345abc")
+
+    def test_reset_email_is_delivered_and_its_link_works(self):
+        import re
+        with FakeSMTPServer() as smtp, self.smtp_settings(smtp.port):
+            resp = self.client.post(reverse("Manager:password_reset"), {"email": "reset-me@example.test"})
+            self.assertRedirects(resp, reverse("Manager:password_reset_done"))
+            self.assertEqual(len(smtp.messages), 1)
+            self.assertEqual(len(smtp.logins), 1)                      # logged in to the mail account
+            self.assertEqual(smtp.messages[0]["to"], ["reset-me@example.test"])
+            msg = smtp.parsed()
+            self.assertEqual(msg["Subject"], "Reset your TaskMaster password")
+            self.assertIn("sender@example.test", msg["From"])
+            plain = msg.get_body(("plain",)).get_content()
+            html = msg.get_body(("html",)).get_content()
+            self.assertIn("Choose a new password", html)
+            link = re.search(r"https?://[^/\s]+(/dashboard/password-reset/\S+?/)\s", plain).group(1)
+            self.assertIn(link, html)
+        page = self.client.get(link, follow=True)
+        self.assertTrue(page.context["validlink"])
+        self.client.post(page.redirect_chain[-1][0], {"new_password1": "Nw!98765xyz", "new_password2": "Nw!98765xyz"})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Nw!98765xyz"))
+
+    def test_a_broken_mail_setup_is_reported_not_hidden(self):
+        with FakeSMTPServer(reject_login=True) as smtp, self.smtp_settings(smtp.port), \
+                self.assertLogs("Manager.email", level="ERROR"):
+            resp = self.client.post(reverse("Manager:password_reset"), {"email": "reset-me@example.test"})
+        self.assertEqual(resp.status_code, 200)                         # stays on the form, no "check your email"
+        self.assertContains(resp, "couldn&#x27;t send the email right now")
+
+    def test_no_server_listening_is_reported_too(self):
+        import socket
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); free_port = s.getsockname()[1]; s.close()
+        with self.smtp_settings(free_port), self.assertLogs("Manager.email", level="ERROR"):
+            resp = self.client.post(reverse("Manager:password_reset"), {"email": "reset-me@example.test"})
+        self.assertContains(resp, "couldn&#x27;t send the email right now")
+
+    def test_unknown_address_sends_nothing_and_looks_normal(self):
+        with FakeSMTPServer() as smtp, self.smtp_settings(smtp.port):
+            resp = self.client.post(reverse("Manager:password_reset"), {"email": "nobody@example.test"})
+            self.assertRedirects(resp, reverse("Manager:password_reset_done"))
+            self.assertEqual(smtp.messages, [])
+
+    def test_send_test_email_command(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        with FakeSMTPServer() as smtp, self.smtp_settings(smtp.port):
+            out = StringIO()
+            call_command("send_test_email", "check@example.test", stdout=out)
+            self.assertIn("Sent!", out.getvalue())
+            self.assertIn("Password set : yes", out.getvalue())
+            self.assertNotIn("app-password", out.getvalue())             # never prints the password
+            self.assertEqual(smtp.messages[0]["to"], ["check@example.test"])
+        with FakeSMTPServer(reject_login=True) as smtp, self.smtp_settings(smtp.port):
+            with self.assertRaisesMessage(CommandError, "app password"):
+                call_command("send_test_email", "check@example.test", stdout=StringIO())
+        with self.assertRaisesMessage(CommandError, "not a valid email"):
+            call_command("send_test_email", "not-an-email", stdout=StringIO())
+
+
+# ---------- Precise reminder & time zone tests ----------
+from zoneinfo import ZoneInfo
+
+
+def at(zone, *args):
+    """An exact moment on a given clock, e.g. at("Asia/Tehran", 2030, 3, 1, 21, 1)."""
+    return datetime(*args, tzinfo=ZoneInfo(zone))
+
+
+@FAST_HASHER
+@override_settings(SESSION_COOKIE_AGE=20 * 365 * 24 * 3600)   # tests move the clock to 2030
+class UserClockTests(TestCase):
+    """The times a user types are read on THEIR clock (browser time zone), to the minute."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="clock@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+
+    def post_task(self, zone, due, **extra):
+        self.client.cookies["tm_tz"] = zone
+        data = {"title": f"In {zone}", "priority": "3", "description": "", "due_date": due,
+                "reminder": "none", "reminder_date": ""}
+        data.update(extra)
+        return self.client.post(reverse("Manager:dashboard"), data)
+
+    def test_typed_time_is_the_users_clock(self):
+        # 9:01 PM typed in Tehran (UTC+3:30) is 17:31 UTC — not 21:01 UTC as before.
+        self.post_task("Asia/Tehran", "2030-03-01T21:01")
+        task = Task.objects.get()
+        self.assertEqual(task.due_date, at("Asia/Tehran", 2030, 3, 1, 21, 1))
+        self.assertEqual(task.due_date, at("UTC", 2030, 3, 1, 17, 31))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.timezone, "Asia/Tehran")     # remembered for background reminders
+
+    def test_same_typed_time_in_other_zones(self):
+        self.post_task("America/New_York", "2030-01-15T09:00")   # winter: UTC-5
+        self.post_task("America/New_York", "2030-07-15T09:00")   # summer (daylight saving): UTC-4
+        self.post_task("Asia/Tokyo", "2030-01-15T09:00")         # UTC+9
+        due = {t.due_date for t in Task.objects.all()}
+        self.assertEqual(due, {at("UTC", 2030, 1, 15, 14, 0), at("UTC", 2030, 7, 15, 13, 0), at("UTC", 2030, 1, 15, 0, 0)})
+
+    def test_page_shows_the_time_that_was_typed(self):
+        self.post_task("Asia/Tehran", "2030-03-01T21:01")
+        task = Task.objects.get()
+        html = self.client.get(reverse("Manager:task_detail", args=[task.pk])).content.decode()
+        self.assertIn("9:01 PM", html)
+        edit = self.client.get(reverse("Manager:dashboard") + f"?edit={task.pk}").content.decode()
+        self.assertIn('value="2030-03-01T21:01"', edit)        # the edit form shows it back unchanged
+
+    def test_url_encoded_cookie_works(self):
+        # Some browsers send the slash encoded: "Asia%2FTehran".
+        self.post_task("Asia%2FTehran", "2030-03-01T21:01")
+        self.assertEqual(Task.objects.get().due_date, at("Asia/Tehran", 2030, 3, 1, 21, 1))
+
+    def test_bad_cookie_is_ignored(self):
+        self.post_task("Not/A_Zone", "2030-03-01T21:01")
+        self.assertEqual(Task.objects.get().due_date, at("UTC", 2030, 3, 1, 21, 1))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.timezone, "")
+
+    def test_known_zone_is_used_on_a_new_device_without_the_cookie(self):
+        self.user.timezone = "Asia/Tehran"
+        self.user.save()
+        self.client.cookies.pop("tm_tz", None)
+        self.client.post(reverse("Manager:dashboard"), {"title": "x", "priority": "3", "description": "",
+                                                        "due_date": "2030-03-01T21:01", "reminder": "none", "reminder_date": ""})
+        self.assertEqual(Task.objects.get().due_date, at("Asia/Tehran", 2030, 3, 1, 21, 1))
+
+    def test_today_filter_uses_the_users_calendar(self):
+        # 22:00 UTC on Dec 1 is already 01:30 on Dec 2 in Tehran.
+        now = at("UTC", 2030, 12, 1, 22, 0)
+        Task.objects.create(user=self.user, title="Morning of Dec 2", due_date=at("Asia/Tehran", 2030, 12, 2, 10, 0))
+        Task.objects.create(user=self.user, title="Evening of Dec 1", due_date=at("Asia/Tehran", 2030, 12, 1, 20, 0))
+        self.client.cookies["tm_tz"] = "Asia/Tehran"
+        with mock.patch("django.utils.timezone.now", return_value=now):
+            tasks = self.client.get(reverse("Manager:dashboard") + "?date_filter=today").context["tasks"]
+        self.assertEqual([t.title for t in tasks], ["Morning of Dec 2"])
+
+
+@FAST_HASHER
+@override_settings(SESSION_COOKIE_AGE=20 * 365 * 24 * 3600)   # tests move the clock to 2030
+class OverdueToTheSecondTests(TestCase):
+    """A task becomes overdue exactly when its due time passes — not a minute or an hour off."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="late@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+        self.client.cookies["tm_tz"] = "Asia/Tehran"
+        self.due = at("Asia/Tehran", 2030, 3, 1, 21, 1)
+        self.task = Task.objects.create(user=self.user, title="Pay bills", due_date=self.due)
+
+    def overdue_count(self, now):
+        with mock.patch("django.utils.timezone.now", return_value=now):
+            resp = self.client.get(reverse("Manager:dashboard"))
+            detail = self.client.get(reverse("Manager:task_detail", args=[self.task.pk])).content.decode()
+        return resp.context["overdue_tasks"], "Overdue" in detail
+
+    def test_one_second_before_and_after(self):
+        self.assertEqual(self.overdue_count(self.due - timedelta(seconds=1)), (0, False))
+        self.assertEqual(self.overdue_count(self.due + timedelta(seconds=1)), (1, True))
+
+    def test_not_overdue_at_the_same_clock_time_in_utc(self):
+        # Before the fix, 21:01 was read as UTC, so at 21:00 Tehran time it was still 3.5 h away
+        # and only became overdue at 00:31. Now 21:02 Tehran time is already overdue.
+        self.assertEqual(self.overdue_count(at("Asia/Tehran", 2030, 3, 1, 21, 2)), (1, True))
+
+
+@FAST_HASHER
+@PUSH_KEYS
+@override_settings(SESSION_COOKIE_AGE=20 * 365 * 24 * 3600)   # tests move the clock to 2030
+class ReminderPrecisionTests(TestCase):
+    """Every reminder option fires at exactly the right moment, never early, never twice."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="rp@example.test", password="Xy!12345abc", )
+        self.user.timezone = "Asia/Tehran"
+        self.user.save()
+        fake_sub(self.user)
+        self.due = at("Asia/Tehran", 2030, 3, 1, 21, 1)
+
+    def make(self, **kw):
+        return Task.objects.create(user=self.user, title="T", due_date=self.due, reminder_enabled=True, **kw)
+
+    @mock.patch("Manager.push.webpush")
+    def test_every_preset_fires_at_its_exact_second(self, webpush):
+        from .reminder_check import check_and_send_reminders
+        cases = [("on_time", None, self.due)] + [
+            ("before", m, self.due - timedelta(minutes=m)) for m in (5, 10, 15, 30, 60, 120, 1440, 2880, 10080)]
+        for kind, minutes, expected in cases:
+            Task.objects.all().delete()
+            webpush.reset_mock()
+            kw = {"reminder_type": kind}
+            if minutes:
+                kw["reminder_offset_minutes"] = minutes
+            task = self.make(**kw)
+            self.assertEqual(task.reminder_at, expected, (kind, minutes))
+            self.assertEqual(check_and_send_reminders(expected - timedelta(seconds=1)), (0, 0), (kind, minutes))
+            self.assertEqual(check_and_send_reminders(expected), (1, 1), (kind, minutes))
+            self.assertEqual(check_and_send_reminders(expected + timedelta(minutes=5)), (0, 0))   # never twice
+            self.assertEqual(webpush.call_count, 1)
+
+    @mock.patch("Manager.push.webpush")
+    def test_custom_time_and_form_presets(self, webpush):
+        from .reminder_check import check_and_send_reminders
+        self.client.force_login(self.user)
+        self.client.cookies["tm_tz"] = "Asia/Tehran"
+        with mock.patch("django.utils.timezone.now", return_value=at("UTC", 2030, 1, 1)):
+            self.client.post(reverse("Manager:dashboard"), {
+                "title": "Custom", "priority": "3", "description": "", "due_date": "2030-03-01T21:01",
+                "reminder": "custom", "reminder_date": "2030-03-01T08:15"})
+            self.client.post(reverse("Manager:dashboard"), {
+                "title": "Hour", "priority": "3", "description": "", "due_date": "2030-03-01T21:01",
+                "reminder": "60", "reminder_date": ""})
+        custom, hour = Task.objects.get(title="Custom"), Task.objects.get(title="Hour")
+        self.assertEqual(custom.reminder_at, at("Asia/Tehran", 2030, 3, 1, 8, 15))
+        self.assertEqual(hour.reminder_at, at("Asia/Tehran", 2030, 3, 1, 20, 1))
+        self.assertEqual(check_and_send_reminders(at("Asia/Tehran", 2030, 3, 1, 8, 14, 59)), (0, 0))
+        self.assertEqual(check_and_send_reminders(at("Asia/Tehran", 2030, 3, 1, 8, 15)), (1, 1))
+
+    @mock.patch("Manager.push.webpush")
+    def test_changing_the_due_time_moves_the_reminder_and_resends(self, webpush):
+        from .reminder_check import check_and_send_reminders
+        task = self.make(reminder_type="before", reminder_offset_minutes=30)
+        check_and_send_reminders(task.reminder_at)
+        task.refresh_from_db()
+        self.assertTrue(task.reminder_sent)
+        task.due_date = self.due + timedelta(days=1)
+        task.save()
+        self.assertFalse(task.reminder_sent)
+        self.assertEqual(task.reminder_at, self.due + timedelta(days=1, minutes=-30))
+
+    @mock.patch("Manager.push.webpush")
+    def test_wording_uses_the_owners_clock(self, webpush):
+        from .reminder_check import reminder_text
+        task = self.make(reminder_type="before", reminder_offset_minutes=2880)
+        text = reminder_text(task, now=self.due - timedelta(days=3))
+        self.assertIn("21:01", text)       # Tehran time, not 17:31 UTC
+        self.assertEqual(reminder_text(task, now=self.due - timedelta(minutes=30)).split(" · ")[0], "Due in 30 minutes")
+        self.assertEqual(reminder_text(task, now=self.due - timedelta(minutes=90)).split(" · ")[0], "Due in 1 hour 30 min")
+        self.assertEqual(reminder_text(task, now=self.due).split(" · ")[0], "Due now")
+
+    @mock.patch("Manager.push.webpush")
+    def test_no_reminder_for_finished_or_banned(self, webpush):
+        from .reminder_check import check_and_send_reminders
+        self.make(reminder_type="on_time", finished=True)
+        self.assertEqual(check_and_send_reminders(self.due), (0, 0))
+        self.user.is_active = False
+        self.user.save()
+        self.make(reminder_type="on_time")
+        self.assertEqual(check_and_send_reminders(self.due), (0, 0))
+
+
+@FAST_HASHER
+@PUSH_KEYS
+class ReminderReliabilityTests(TestCase):
+    """Reminders are retried after temporary failures and fall back to email."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="rr@example.test", password="Xy!12345abc")
+        self.due = at("UTC", 2030, 3, 1, 12, 0)
+        self.task = Task.objects.create(user=self.user, title="Dentist", due_date=self.due,
+                                        reminder_enabled=True, reminder_type="on_time")
+
+    @mock.patch("Manager.push.webpush")
+    def test_temporary_failure_is_retried_until_it_works(self, webpush):
+        from pywebpush import WebPushException
+        from .reminder_check import check_and_send_reminders, seconds_until_next_reminder
+        fake_sub(self.user)
+        webpush.side_effect = WebPushException("busy", response=mock.Mock(status_code=503))
+        self.assertEqual(check_and_send_reminders(self.due), (0, 0))
+        self.task.refresh_from_db()
+        self.assertFalse(self.task.reminder_sent)
+        self.assertEqual(self.task.reminder_next_try, self.due + timedelta(minutes=1))
+        self.assertEqual(seconds_until_next_reminder(self.due), 60)
+        self.assertEqual(check_and_send_reminders(self.due + timedelta(seconds=30)), (0, 0))   # waits the minute
+        webpush.side_effect = None
+        self.assertEqual(check_and_send_reminders(self.due + timedelta(minutes=1)), (1, 1))
+        self.task.refresh_from_db()
+        self.assertTrue(self.task.reminder_sent)
+        self.assertIsNone(self.task.reminder_next_try)
+
+    @mock.patch("Manager.push.webpush")
+    def test_gives_up_after_two_hours(self, webpush):
+        from pywebpush import WebPushException
+        from .reminder_check import check_and_send_reminders
+        fake_sub(self.user)
+        webpush.side_effect = WebPushException("busy", response=mock.Mock(status_code=503))
+        check_and_send_reminders(self.due + timedelta(hours=2, seconds=1))
+        self.task.refresh_from_db()
+        self.assertTrue(self.task.reminder_sent)
+        self.assertIsNone(self.task.reminder_next_try)
+
+    @override_settings(REMINDER_EMAILS=True, SITE_URL="https://taskmaster.example")
+    @mock.patch("Manager.push.webpush")
+    def test_no_device_means_email(self, webpush):
+        from django.core import mail
+        from .reminder_check import check_and_send_reminders
+        self.assertEqual(check_and_send_reminders(self.due), (1, 0))
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, ["rr@example.test"])
+        self.assertEqual(email.subject, "⏰ Reminder: Dentist")
+        self.assertIn(f"https://taskmaster.example/dashboard/task_detail/{self.task.pk}/", email.body)
+        self.assertIn("Open the task", email.alternatives[0][0])
+        webpush.assert_not_called()
+
+    @override_settings(REMINDER_EMAILS=True)
+    @mock.patch("Manager.push.webpush")
+    def test_all_devices_fail_then_email(self, webpush):
+        from pywebpush import WebPushException
+        from django.core import mail
+        from .reminder_check import check_and_send_reminders
+        fake_sub(self.user)
+        webpush.side_effect = WebPushException("busy", response=mock.Mock(status_code=500))
+        self.assertEqual(check_and_send_reminders(self.due), (1, 0))
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(REMINDER_EMAILS=True)
+    @mock.patch("Manager.push.webpush")
+    def test_device_works_so_no_email(self, webpush):
+        from django.core import mail
+        from .reminder_check import check_and_send_reminders
+        fake_sub(self.user)
+        self.assertEqual(check_and_send_reminders(self.due), (1, 1))
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(REMINDER_EMAILS=True)
+    @mock.patch("Manager.push.webpush")
+    def test_user_turned_email_off(self, webpush):
+        from django.core import mail
+        from .reminder_check import check_and_send_reminders
+        self.user.email_reminders = False
+        self.user.save()
+        self.assertEqual(check_and_send_reminders(self.due), (0, 0))
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(REMINDER_EMAILS=True)
+    @mock.patch("Manager.push.webpush")
+    def test_email_failure_is_retried(self, webpush):
+        from .reminder_check import check_and_send_reminders
+        with mock.patch("Manager.reminder_check.EmailMultiAlternatives.send", side_effect=OSError("no network")), \
+                self.assertLogs("Manager.reminder_check", level="ERROR"):
+            self.assertEqual(check_and_send_reminders(self.due), (0, 0))
+        self.task.refresh_from_db()
+        self.assertFalse(self.task.reminder_sent)
+        self.assertEqual(self.task.reminder_next_try, self.due + timedelta(minutes=1))
+
+    def test_loop_sleeps_exactly_until_the_next_reminder(self):
+        import threading
+        from . import reminder_check
+        stop = threading.Event()
+        waits = []
+
+        def fake_wait(timeout):
+            waits.append(timeout)
+            stop.set()
+            return False
+
+        now = self.due - timedelta(seconds=12)
+        with mock.patch("django.utils.timezone.now", return_value=now), \
+                mock.patch.object(reminder_check.wake_up, "wait", side_effect=fake_wait):
+            reminder_check.run_forever(max_wait=30, stop=stop)
+        self.assertAlmostEqual(waits[0], 12.05, places=2)        # not up to 30 s late
+
+    def test_saving_a_reminder_wakes_the_checker(self):
+        from .reminder_check import wake_up
+        wake_up.clear()
+        Task.objects.create(user=self.user, title="New", due_date=self.due, reminder_enabled=True, reminder_type="on_time")
+        self.assertTrue(wake_up.is_set())
+        wake_up.clear()
+
+
+@FAST_HASHER
+@PUSH_KEYS
+class NotificationSettingsUITests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="ui@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+
+    def test_profile_shows_time_zone_and_email_switch(self):
+        self.client.cookies["tm_tz"] = "Asia/Tehran"
+        html = self.client.get(reverse("Manager:profile")).content.decode()
+        self.assertIn("Asia/Tehran", html)
+        self.assertIn('name="email_reminders"', html)
+        self.assertIn("push-test-btn", html)                     # the new button styles are loaded
+
+    def test_turning_email_reminders_off_and_on(self):
+        self.client.post(reverse("Manager:profile"), {"form": "reminder_email"})
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.email_reminders)
+        self.client.post(reverse("Manager:profile"), {"form": "reminder_email", "email_reminders": "on"})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.email_reminders)
+
+    @override_settings(REMINDER_EMAILS=True)
+    def test_test_email_button(self):
+        from django.core import mail
+        resp = self.client.post(reverse("Manager:push_test_email"))
+        self.assertEqual(resp.json(), {"ok": True, "to": "ui@example.test"})
+        self.assertEqual(mail.outbox[0].to, ["ui@example.test"])
+
+    @override_settings(REMINDER_EMAILS=False)
+    def test_test_email_button_without_mail_setup(self):
+        resp = self.client.post(reverse("Manager:push_test_email"))
+        self.assertEqual(resp.status_code, 503)
+
+    def test_new_test_button_markup(self):
+        from django.contrib.staticfiles import finders
+        js = open(finders.find("Manager/js/push.js"), encoding="utf-8").read()
+        for part in ("Send a test notification", "is-sending", "Delivered to", "Nothing arrived"):
+            self.assertIn(part, js)
+
+
+@FAST_HASHER
+class SlowNetworkTests(TestCase):
+    """Pages must work even when Google Fonts / the icon CDN are slow or blocked."""
+
+    def pages(self):
+        import re
+        user = CustomUser.objects.create_user(email="net@example.test", password="Xy!12345abc")
+        task = Task.objects.create(user=user, title="T", due_date=timezone.now() + timedelta(days=1))
+        anon = [reverse("web:home"), reverse("Manager:login"), reverse("Manager:register"), reverse("Manager:password_reset")]
+        for url in anon:
+            yield url, self.client.get(url).content.decode()
+        self.client.force_login(user)
+        for url in (reverse("Manager:dashboard"), reverse("Manager:goallist"), reverse("Manager:goal_create"),
+                    reverse("Manager:task_detail", args=[task.pk]), reverse("Manager:recurring_create", args=[task.pk]),
+                    reverse("Manager:leader-board"), reverse("Manager:profile")):
+            yield url, self.client.get(url).content.decode()
+
+    def test_external_stylesheets_never_block_the_page(self):
+        import re
+        for url, html in self.pages():
+            head = html.split("</head>")[0]
+            for tag in re.findall(r"<link[^>]+(?:fonts\.googleapis\.com/css|cdnjs\.cloudflare\.com)[^>]*>", head):
+                self.assertIn('media="print"', tag, url)
+                self.assertIn("this.media='all'", tag, url)
+
+    def test_head_scripts_come_before_any_stylesheet(self):
+        import re
+        for url, html in self.pages():
+            head = html.split("</head>")[0]
+            first_sheet = re.search(r'<link[^>]+rel="stylesheet"', head)
+            for m in re.finditer(r'<script(?![^>]*\b(?:defer|async)\b)[^>]*\bsrc=', head):
+                self.assertLess(m.start(), first_sheet.start(), f"{url}: a blocking script comes after a stylesheet")
+
+    def test_reset_email_texts_agree_on_expiry(self):
+        from django.template import loader
+        txt = loader.get_template("registrations/password_reset_email.txt").template.source
+        html = loader.get_template("registrations/password_reset_email.html").template.source
+        self.assertIn("3 days", txt)
+        self.assertIn("3 days", html)
+
+
+class SiteBasicsTests(TestCase):
+    """Friendly error pages, private files kept out of git, and links in emails."""
+
+    def test_private_files_stay_out_of_git(self):
+        from django.conf import settings
+        ignore = (settings.BASE_DIR / ".gitignore").read_text(encoding="utf-8")
+        for name in ("email_settings.json", "vapid_keys.json", "*.sqlite3"):
+            self.assertIn(name, ignore)
+
+    @override_settings(DEBUG=False)
+    def test_friendly_404_page(self):
+        resp = self.client.get("/no-such-page/")
+        self.assertEqual(resp.status_code, 404)
+        self.assertContains(resp, "This page doesn", status_code=404)
+        self.assertNotContains(resp, "Traceback", status_code=404)
+
+    def test_500_page_renders_without_context(self):
+        from django.template import loader
+        html = loader.get_template("500.html").render({})
+        self.assertIn("something went wrong", html.lower())
+
+    def test_reminder_emails_use_the_site_address(self):
+        from .reminder_check import site_url
+        with override_settings(SITE_URL="https://taskmaster.example"):
+            self.assertEqual(site_url(), "https://taskmaster.example")
+
+
+class LocalIconsTests(TestCase):
+    """Icons are served by TaskMaster itself once installed, instead of the often-blocked CDN."""
+
+    def test_pages_use_the_local_icons_when_installed(self):
+        from .templatetags import static_version as sv
+        with mock.patch.object(sv.finders, "find", side_effect=lambda p, *a, **k: "/x/all.min.css" if p == sv.ICONS_LOCAL else None):
+            html = sv.icons_css()
+        self.assertIn("/static/vendor/fontawesome/css/all.min.css", html)
+        self.assertNotIn("cdnjs", html)
+        self.assertNotIn('media="print"', html)          # local file: load normally
+
+    def test_cdn_fallback_never_blocks_the_page(self):
+        from .templatetags import static_version as sv
+        with mock.patch.object(sv.finders, "find", return_value=None):
+            html = sv.icons_css()
+        self.assertIn("cdnjs.cloudflare.com", html)
+        self.assertIn('media="print"', html)
+
+    def test_every_page_loads_icons_through_the_tag(self):
+        import re, pathlib
+        from django.conf import settings
+        root = pathlib.Path(settings.BASE_DIR)
+        for f in list((root / "Manager/templates").rglob("*.html")) + [root / "templates/base.html", root / "templates/admin/base_site.html"]:
+            text = f.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"<link[^>]*font-awesome", f.name)
+
+    def test_install_icons_from_a_package(self):
+        import io, tempfile, zipfile, pathlib
+        from django.core.management import call_command
+        css = (b"/*!\n * Font Awesome Free 6.4.2 by @fontawesome\n */.fa-tasks{} "
+               b"@font-face{src:url(../webfonts/fa-solid-900.woff2) format('woff2'),url(../webfonts/fa-solid-900.ttf)}")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("fontawesome-free-6.4.2-web/css/all.min.css", css)
+            z.writestr("fontawesome-free-6.4.2-web/webfonts/fa-solid-900.woff2", b"wOF2" + b"0" * 50)
+            z.writestr("fontawesome-free-6.4.2-web/webfonts/fa-solid-900.ttf", b"\x00\x01\x00\x00" + b"0" * 50)
+            z.writestr("fontawesome-free-6.4.2-web/LICENSE.txt", b"Font Awesome Free License")
+        with tempfile.TemporaryDirectory() as d, override_settings(BASE_DIR=pathlib.Path(d)), \
+                mock.patch("Manager.management.commands.install_icons.fetch", return_value=buf.getvalue()):
+            out = io.StringIO()
+            call_command("install_icons", stdout=out)
+            base = pathlib.Path(d) / "static/vendor/fontawesome"
+            self.assertTrue((base / "css/all.min.css").exists())
+            self.assertTrue((base / "webfonts/fa-solid-900.woff2").exists())
+            self.assertTrue((base / "LICENSE.txt").exists())
+            self.assertIn("Installed 4 files", out.getvalue())
+
+    def test_install_icons_rejects_fake_files(self):
+        import io, tempfile, pathlib
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        with tempfile.TemporaryDirectory() as d, override_settings(BASE_DIR=pathlib.Path(d)), \
+                mock.patch("Manager.management.commands.install_icons.fetch", return_value=b"<html>blocked page</html>"):
+            with self.assertRaisesMessage(CommandError, "couldn't be downloaded"):
+                call_command("install_icons", stdout=io.StringIO())
+            self.assertFalse((pathlib.Path(d) / "static/vendor/fontawesome").exists())

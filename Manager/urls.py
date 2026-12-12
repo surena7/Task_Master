@@ -3,7 +3,7 @@ from Manager.views import *
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import LogoutView
 from django.urls import reverse_lazy
-from Manager.forms import NewPasswordForm, ResetPasswordForm
+from Manager.forms import NewPasswordForm
 from django.views.generic import RedirectView
 from Manager.profile_views import PlayerProfileView, ProfileView, achievements_seen, tutorial_done
 from Manager.admin_views import AdminLeaderBoardView, AdminUserDetailView
@@ -20,13 +20,7 @@ urlpatterns = [
     path("login/" , CustomLoginView.as_view() , name="login"),
     path("logout/" , LogoutView.as_view(next_page="Manager:login") , name="logout"),
     # "Forgot password?": email a one-time link to choose a new password.
-    path("password-reset/" , auth_views.PasswordResetView.as_view(
-        template_name="registrations/password_reset_form.html",
-        form_class=ResetPasswordForm,
-        email_template_name="registrations/password_reset_email.txt",
-        subject_template_name="registrations/password_reset_subject.txt",
-        success_url=reverse_lazy("Manager:password_reset_done"),
-    ) , name="password_reset"),
+    path("password-reset/" , ResetPasswordView.as_view() , name="password_reset"),
     path("password-reset/sent/" , auth_views.PasswordResetDoneView.as_view(
         template_name="registrations/password_reset_done.html",
     ) , name="password_reset_done"),
@@ -57,6 +51,7 @@ urlpatterns = [
     path("notifications/subscribe/" , push_views.subscribe , name="push_subscribe"),
     path("notifications/unsubscribe/" , push_views.unsubscribe , name="push_unsubscribe"),
     path("notifications/test/" , push_views.send_test , name="push_test"),
+    path("notifications/test-email/" , push_views.send_test_email , name="push_test_email"),
     path("notifications/devices/<int:pk>/remove/" , push_views.remove_device , name="push_remove_device"),
     path("admin-leaderboard/" , AdminLeaderBoardView.as_view() , name="admin_leaderboard"),
     path("admin-leaderboard/user/<int:pk>/" , AdminUserDetailView.as_view() , name="admin_user_detail"),

@@ -1,0 +1,84 @@
+/* Phone and small-tablet layout for every app page (loaded after ui.css and the page's own styles).
+
+   - The left sidebar becomes a compact bar along the top, pinned while scrolling:
+     logo, the page links as icons, and your initials (top-right on a phone).
+   - Wide two-column pages stack into one column.
+   - Hover-only controls are always visible on touch screens. */
+
+/* All sizes: very long words (names, titles without spaces) break instead of running off */
+h1, h2, h3, h4, .task-title, .g-title, .title { overflow-wrap: anywhere; }
+
+/* Also phones held sideways: short screens get the top bar too (the tall sidebar would not fit) */
+@media (max-width: 768px), (max-height: 500px) {
+    .app { flex-direction: column; }
+
+    /* ——— Top bar ——— */
+    .side {
+        width: 100%; height: auto; position: sticky; top: 0; z-index: 60;
+        flex-direction: row; align-items: center; gap: 6px;
+        padding: 8px 12px;
+        border-right: 0; border-bottom: 1px solid var(--border);
+        background: color-mix(in srgb, var(--surface) 94%, transparent);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .side-brand { padding: 0 4px 0 0; }
+    .side-brand span { display: none; }
+    .side-new { display: none; }
+    .side-label { display: none; }
+    .side-nav {
+        flex-direction: row; gap: 2px; flex: 1; min-width: 0;
+        overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .side-nav::-webkit-scrollbar { display: none; }
+    .side-link { padding: 8px 10px; flex-shrink: 0; }
+    .side-link span, .side-link .count { display: none; }
+    .side-link i { font-size: 15px; width: 18px; }
+    .side-foot { margin: 0; padding: 0; border: 0; flex-shrink: 0; }
+    .side-user { padding: 2px; flex: 0 0 auto; }
+    .side-user .who { display: none; }
+
+    .page { padding: 20px 16px 48px; }
+    .page-header { margin-bottom: 18px; }
+    .page-header h1, .dash-head h1, .profile-head h1 { font-size: 20px; }
+
+    /* Stats: two per row; an odd last one takes the whole row */
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .stats-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+    .layout-2, .grid-2 { grid-template-columns: 1fr; }
+    .form-row, .task-form .form-grid, .setting .s-body .row-2 { grid-template-columns: 1fr; }
+    .task-form .form-grid > * { grid-column: 1 / -1; }
+
+    .task-actions { opacity: 1; }
+    .toolbar select { flex: 1 1 140px; }
+    .filter-panel { grid-template-columns: 1fr 1fr; }
+
+    .goal-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .goal-row .g-progress { grid-column: 1 / -1; grid-row: 2; }
+
+    .podium { gap: 8px; }
+    .podium-card { padding: 16px 8px 12px; }
+    .board-row { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 10px 14px; }
+    .board-row .score .progress { display: none; }
+
+    .props { grid-template-columns: 110px 1fr; }
+    .setting .s-body { padding-left: 18px; }
+
+    .modal-overlay { padding: 12px; align-items: flex-start; }
+    .messages { right: 12px; left: 12px; bottom: 12px; width: auto; }
+
+    /* Search + filter bars (admin pages): tidy 2-column grid */
+    form.filters { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; }
+    form.filters input[type="search"], form.filters input[type="text"], form.filters input[name="q"] { grid-column: 1 / -1; }
+    form.filters select, form.filters input, form.filters .btn, form.filters button { width: 100%; min-width: 0; }
+}
+
+@media (max-width: 420px) {
+    .page { padding: 16px 12px 40px; }
+    .side { padding: 6px 8px; }
+    .side-link { padding: 8px; }
+    .stat { padding: 12px 14px; }
+    .stat .value { font-size: 19px; }
+    .task-row { padding-left: calc(12px + var(--depth, 0) * 18px); padding-right: 10px; }
+    .podium-card .avatar, .podium-card.first .avatar { width: 40px; height: 40px; font-size: 15px; }
+}

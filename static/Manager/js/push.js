@@ -112,8 +112,8 @@
         const compact = el.hasAttribute("data-compact");
         let buttons = "";
         if (state === "off") buttons = '<button type="button" class="btn btn-primary" data-push-action="enable"><i class="fas fa-bell"></i> Turn on for this device</button>';
-        if (state === "on") buttons = '<button type="button" class="btn" data-push-action="test"><i class="fas fa-paper-plane"></i> Send test</button>'
-            + (compact ? "" : '<button type="button" class="btn" data-push-action="disable"><i class="fas fa-bell-slash"></i> Turn off here</button>');
+        if (state === "on") buttons = testButtonHtml(compact)
+            + (compact ? "" : '<button type="button" class="push-off-link" data-push-action="disable"><i class="fas fa-bell-slash"></i> Turn off on this device</button>');
         el.innerHTML = `
             <div class="push-status push-${tone}"><i class="fas ${icon}"></i><span>${message}</span></div>
             ${buttons ? `<div class="push-buttons">${buttons}</div>` : ""}
@@ -121,7 +121,62 @@
         el.dataset.state = state;
     }
 
+    function testButtonHtml(compact) {
+        return `<button type="button" class="push-test-btn${compact ? " push-test-btn--compact" : ""}" data-push-action="test">
+                <span class="pt-icon"><i class="fas fa-paper-plane"></i></span>
+                <span class="pt-text"><strong>Send a test notification</strong><small>Check it pops up on your devices</small></span>
+                <span class="pt-arrow"><i class="fas fa-chevron-right"></i></span>
+            </button>`;
+    }
+
+    // Sending → delivered / failed, shown on the button itself.
+    function setTestState(button, state, title, detail) {
+        const icons = { sending: "fa-circle-notch fa-spin", ok: "fa-check", error: "fa-exclamation", idle: button.dataset.icon };
+        if (!button.dataset.icon) {
+            button.dataset.icon = button.querySelector(".pt-icon i").className.replace("fas ", "");
+            button.dataset.title = button.querySelector(".pt-text strong").textContent;
+            button.dataset.detail = button.querySelector(".pt-text small").textContent;
+        }
+        button.classList.remove("is-sending", "is-ok", "is-error");
+        if (state !== "idle") button.classList.add("is-" + state);
+        button.disabled = state === "sending";
+        button.setAttribute("aria-busy", state === "sending" ? "true" : "false");
+        button.querySelector(".pt-icon i").className = "fas " + (icons[state] || button.dataset.icon);
+        button.querySelector(".pt-text strong").textContent = title || button.dataset.title;
+        button.querySelector(".pt-text small").textContent = detail || button.dataset.detail;
+        clearTimeout(button._reset);
+        if (state === "ok" || state === "error") {
+            button._reset = setTimeout(() => setTestState(button, "idle"), 6000);
+        }
+    }
+
+    async function runTest(button, request, okText) {
+        setTestState(button, "sending", "Sending…", "This takes a second");
+        try {
+            const res = await request();
+            if (res.delivered === 0) {
+                setTestState(button, "error", "Nothing arrived", "No device accepted it. Turn notifications off and on again.");
+            } else {
+                setTestState(button, "ok", "Sent!", okText(res));
+            }
+        } catch (err) {
+            setTestState(button, "error", "Couldn't send", err.message);
+        }
+    }
+
+    // "Send a test email" (backup channel) on the profile page.
+    document.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-email-test]");
+        if (!button || button.disabled) return;
+        runTest(button, () => post(button.dataset.emailTest, {}), (res) => `Check the inbox of ${res.to} (and spam).`);
+    });
+
     async function handleAction(el, action, button) {
+        if (action === "test") {
+            // The test button shows its own progress and stays in place (no re-render).
+            await runTest(button, test, (res) => `Delivered to ${res.delivered} device${res.delivered === 1 ? "" : "s"}. It should pop up now.`);
+            return;
+        }
         const feedback = el.querySelector(".push-feedback");
         button.disabled = true;
         try {

@@ -70,6 +70,37 @@ def send_test(request):
 
 @login_required
 @require_POST
+def send_test_email(request):
+    """Send a test reminder email (the backup way reminders reach you)."""
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+    from Manager.reminder_check import email_reminders_available
+    if not email_reminders_available():
+        return JsonResponse({"ok": False, "error": "Email isn't set up on this server yet."}, status=503)
+    user = request.user
+    message = EmailMultiAlternatives(
+        subject="⏰ TaskMaster reminder emails work!",
+        body=(f"Hi {user.username},\n\nThis is a test. When none of your devices can show a reminder, "
+              "it will arrive in this inbox like this one.\n\n— TaskMaster"),
+        from_email=settings.DEFAULT_FROM_EMAIL, to=[user.email])
+    message.attach_alternative(
+        "<div style='font-family:Arial,sans-serif;background:#0b0e1a;padding:24px 12px'>"
+        "<div style='max-width:460px;margin:0 auto;background:#151a2e;border:1px solid #2a3150;border-radius:16px;"
+        "padding:22px 24px;color:#e8ecff'><div style='font-size:13px;color:#a78bfa;font-weight:bold'>⏰ TASKMASTER</div>"
+        "<h1 style='font-size:19px;color:#fff;margin:10px 0 8px'>Reminder emails work! ✅</h1>"
+        "<p style='color:#c3cbe8;font-size:15px;line-height:1.6;margin:0'>When none of your devices can show a "
+        "reminder, it will arrive in this inbox like this one.</p></div></div>", "text/html")
+    try:
+        message.send()
+    except Exception:
+        import logging
+        logging.getLogger("Manager.email").exception("Test reminder email failed")
+        return JsonResponse({"ok": False, "error": "The email couldn't be sent. Please try again later."}, status=502)
+    return JsonResponse({"ok": True, "to": user.email})
+
+
+@login_required
+@require_POST
 def remove_device(request, pk):
     sub = get_object_or_404(PushSubscription, pk=pk, user=request.user)
     name = sub.device_name

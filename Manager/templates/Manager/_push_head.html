@@ -1,8 +1,9 @@
 {% load static %}{% load static_version %}{# Device notifications + installable app. Include inside <head>. #}
     <link rel="manifest" href="{% url 'web_manifest' %}" />
-    <meta name="theme-color" content="#0b0e1a" />
-    <link rel="apple-touch-icon" href="{% static 'Manager/img/apple-touch-icon.png' %}" />
-    <link rel="icon" type="image/png" href="{% static 'Manager/img/icon-192.png' %}" />
+    <meta name="theme-color" content="#14110e" />
+    <link rel="apple-touch-icon" href="{% static_v 'Manager/img/apple-touch-icon.png' %}" />
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static_v 'Manager/img/favicon-32.png' %}" />
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static_v 'Manager/img/icon-192.png' %}" />
     <meta name="taskmaster-push"
           data-public-key="{{ VAPID_PUBLIC_KEY }}"
           data-subscribe-url="{% url 'Manager:push_subscribe' %}"
@@ -10,12 +11,64 @@
           data-test-url="{% url 'Manager:push_test' %}" />
     <script src="{% static_v 'Manager/js/push.js' %}" defer></script>
     <style>
-        .push-status { display: flex; gap: 10px; align-items: flex-start; font-size: .86rem; line-height: 1.5; }
+        /* Reminder notification widget (markup made by push.js); colors come from ui.css */
+        .push-status { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
         .push-status i { margin-top: 3px; }
-        .push-ok { color: #6ee7b7; }
-        .push-muted { color: #a8b3d9; }
-        .push-off { color: #fca5a5; }
-        .push-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-        .push-feedback { font-size: .8rem; color: #a8b3d9; margin-top: 8px; }
+        .push-ok { color: var(--success); }
+        .push-muted { color: var(--text-3); }
+        .push-off { color: var(--danger); }
+        .push-buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+        .push-feedback { font-size: 12.5px; color: var(--text-3); margin-top: 8px; }
         .push-feedback:empty { display: none; }
+
+        /* "Send a test notification" button */
+        .push-test-btn {
+            display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px;
+            padding: 8px 12px 8px 8px; border-radius: var(--radius-lg); cursor: pointer; text-align: left;
+            font: inherit; color: var(--text); background: var(--surface);
+            border: 1px solid var(--border-strong); box-shadow: var(--shadow-sm);
+            transition: background-color .12s, border-color .12s;
+        }
+        .push-test-btn:hover:not(:disabled) { background: var(--surface-2); }
+        .push-test-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+        .push-test-btn:disabled { cursor: progress; }
+        .push-test-btn .pt-icon {
+            width: 32px; height: 32px; flex-shrink: 0; border-radius: var(--radius); display: grid; place-items: center;
+            font-size: 13px; color: var(--accent-text); background: var(--accent-soft);
+        }
+        .push-test-btn .pt-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+        .push-test-btn .pt-text strong { font-size: 13.5px; font-weight: 500; }
+        .push-test-btn .pt-text small { font-size: 12.5px; color: var(--text-3); line-height: 1.35; }
+        .push-test-btn .pt-arrow { color: var(--text-3); font-size: 11px; }
+        /* States */
+        .push-test-btn.is-sending .pt-arrow { opacity: 0; }
+        .push-test-btn.is-sending .pt-icon { animation: pt-pulse 1s ease-in-out infinite; }
+        .push-test-btn.is-ok { border-color: var(--success); }
+        .push-test-btn.is-ok .pt-icon { color: var(--success); background: var(--success-soft); }
+        .push-test-btn.is-ok .pt-text small { color: var(--success); }
+        .push-test-btn.is-error { border-color: var(--danger); }
+        .push-test-btn.is-error .pt-icon { color: var(--danger); background: var(--danger-soft); }
+        .push-test-btn.is-error .pt-text small { color: var(--danger); }
+        .push-test-btn.is-ok .pt-arrow, .push-test-btn.is-error .pt-arrow { opacity: 0; }
+        /* Compact version (inside the task form) */
+        .push-test-btn--compact { padding: 5px 10px 5px 5px; gap: 8px; width: auto; }
+        .push-test-btn--compact .pt-icon { width: 24px; height: 24px; font-size: 11px; border-radius: 6px; }
+        .push-test-btn--compact .pt-text small { display: none; }
+        .push-test-btn--compact .pt-text strong { font-size: 12.5px; }
+        .push-test-btn--email { margin-top: 12px; }
+        @keyframes pt-pulse { 50% { opacity: .45; } }
+
+        /* Quiet "turn off" link next to it */
+        .push-off-link { background: none; border: none; color: var(--text-3); font: inherit; font-size: 12.5px; cursor: pointer; padding: 6px 4px; }
+        .push-off-link:hover { color: var(--danger); }
+
+        /* Time zone line and the email backup switch (profile page) */
+        .tz-line { font-size: 12.5px; color: var(--text-3); margin: 0 0 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .tz-line strong { color: var(--text); font-weight: 500; }
+        .email-backup { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+        .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; }
+        .switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-weight: 400; }
+        .switch-text strong { font-size: 13.5px; font-weight: 500; }
+        .switch-text strong i { color: var(--text-3); margin-right: 4px; }
+        .switch-text small { font-size: 12.5px; color: var(--text-3); line-height: 1.45; overflow-wrap: anywhere; }
     </style>

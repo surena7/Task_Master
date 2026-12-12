@@ -1,7 +1,9 @@
 /* TaskMaster service worker: shows reminder notifications sent by the server.
    Served from /sw.js so it can control the whole site. */
-const ICON = "{{ icon_url }}";
-const BADGE = "{{ badge_url }}";
+{% load static_version %}// The ?v= part changes whenever an icon file changes, so phones and browsers stop
+// showing a cached old picture (and pick up this updated worker by themselves).
+const ICON = "{% static_v 'Manager/img/icon-192.png' %}";
+const BADGE = "{% static_v 'Manager/img/badge-72.png' %}";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));

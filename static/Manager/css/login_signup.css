@@ -1,474 +1,88 @@
-/* ——— RESET & BASE ——— */
-*,
-*::before,
-*::after {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+/* ==================================================================
+   Log in, sign up and password reset pages.
+   Loaded after ui.css, which gives the colors, buttons and inputs.
+   ================================================================== */
+
+body.auth {
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 9vh 16px 40px;
 }
 
-:root {
-    --bg-primary: #0b0e1a;
-    --bg-secondary: #11162b;
-    --bg-glass: rgba(255, 255, 255, 0.05);
-    --border-glass: rgba(255, 255, 255, 0.08);
-    --text-primary: #f0f3ff;
-    --text-secondary: #a8b3d9;
-    --text-muted: #6b7aa3;
-    --accent-1: #7c6df0;
-    --accent-2: #a78bfa;
-    --accent-gradient: linear-gradient(135deg, #7c6df0, #a78bfa, #6ee7b7);
-    --shadow-glow: 0 8px 40px rgba(124, 109, 240, 0.25);
-    --radius-lg: 24px;
-    --radius-md: 16px;
-    --radius-sm: 10px;
-    --transition: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-}
+.auth-container { width: 100%; max-width: 400px; }
 
-body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    margin: 0;
-    overflow-x: hidden;
-    position: relative;
-}
+.auth-header { display: flex; justify-content: center; margin-bottom: 24px; }
+.auth-header .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; font-size: 16px; }
+.auth-header .logo:hover { text-decoration: none; }
 
-/* ——— AMBIENT GLOW ORBS ——— */
-.glow-orb {
-    position: fixed;
-    border-radius: 50%;
-    filter: blur(120px);
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.25;
-}
-.glow-orb--1 {
-    width: 500px;
-    height: 500px;
-    background: #7c6df0;
-    top: -200px;
-    right: -150px;
-}
-.glow-orb--2 {
-    width: 400px;
-    height: 400px;
-    background: #6ee7b7;
-    bottom: -100px;
-    left: -100px;
-}
+.auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 28px; }
+.auth-card h1 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
+.auth-card .subtitle { color: var(--text-3); margin: 4px 0 22px; }
 
-/* ——— MAIN CARD ——— */
-.auth-container {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    max-width: 460px;
-    background: var(--bg-glass);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    border: 1px solid var(--border-glass);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
-    padding: 40px 36px 36px;
-    transition: var(--transition);
-    animation: fadeUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.auth-container:hover {
-    border-color: rgba(124, 109, 240, 0.2);
-    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7);
-}
+.auth-form .form-group { margin-bottom: 16px; }
+.auth-form label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text); }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.label-row a { font-size: 12.5px; }
 
-@keyframes fadeUp {
-    0% {
-        opacity: 0;
-        transform: translateY(30px);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* ——— HEADER / LOGO ——— */
-.auth-header {
-    text-align: center;
-    margin-bottom: 32px;
-}
-.auth-header .logo {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 1.8rem;
-    font-weight: 800;
-    text-decoration: none;
-    color: var(--text-primary);
-}
-.auth-header .logo i {
-    font-size: 2rem;
-    background: var(--accent-gradient);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-.auth-header .logo span {
-    background: var(--accent-gradient);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-.auth-header .subtitle {
-    color: var(--text-secondary);
-    font-size: 0.95rem;
-    margin-top: 6px;
-}
-
-/* ——— TABS ——— */
-.auth-tabs {
-    display: flex;
-    gap: 4px;
-    background: rgba(255, 255, 255, 0.04);
-    border-radius: 60px;
-    padding: 4px;
-    margin-bottom: 28px;
-    border: 1px solid var(--border-glass);
-}
-.auth-tabs button {
-    flex: 1;
-    padding: 10px 0;
-    border: none;
-    border-radius: 40px;
-    font-weight: 600;
-    font-size: 0.9rem;
-    cursor: pointer;
-    transition: var(--transition);
-    background: transparent;
-    color: var(--text-secondary);
-    font-family: 'Inter', sans-serif;
-}
-.auth-tabs button.active {
-    background: var(--accent-gradient);
-    color: #0b0e1a;
-    box-shadow: var(--shadow-glow);
-}
-.auth-tabs button:hover:not(.active) {
-    color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.06);
-}
-
-/* ——— FORMS ——— */
-.auth-form {
-    display: none;
-    flex-direction: column;
-    gap: 18px;
-}
-.auth-form.active {
-    display: flex;
-}
-
-.form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-.form-group label {
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-    letter-spacing: 0.2px;
-}
-.form-group .input-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-.form-group .input-wrap i {
-    position: absolute;
-    left: 14px;
-    color: var(--text-muted);
-    font-size: 1rem;
-    transition: var(--transition);
-}
-.form-group .input-wrap input {
-    width: 100%;
-    padding: 14px 14px 14px 44px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border-glass);
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
-    font-size: 0.95rem;
-    font-family: 'Inter', sans-serif;
-    transition: var(--transition);
-    outline: none;
-}
-.form-group .input-wrap input::placeholder {
-    color: var(--text-muted);
-    font-weight: 400;
-}
-.form-group .input-wrap input:focus {
-    border-color: var(--accent-1);
-    box-shadow: 0 0 0 4px rgba(124, 109, 240, 0.12);
-    background: rgba(255, 255, 255, 0.06);
-}
-.form-group .input-wrap input:focus+i,
-.form-group .input-wrap input:focus~i {
-    color: var(--accent-2);
-}
-
-/* password toggle */
+/* Input with an icon on the left (and maybe a show/hide button on the right) */
+.input-wrap { position: relative; }
+.input-wrap > i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); font-size: 13px; pointer-events: none; }
+.input-wrap input { width: 100%; height: 40px; padding-left: 36px; font-size: 14px; }
+.input-wrap .toggle-password + input, .input-wrap input:has(+ .toggle-password) { padding-right: 40px; }
 .toggle-password {
-    position: absolute;
-    right: 41px;
-    bottom: 31px;
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    font-size: 1rem;
-    padding: 0;
-    transition: var(--transition);
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: transparent;
+    color: var(--text-3); cursor: pointer; display: grid; place-items: center;
 }
-.toggle-password:hover {
-    color: var(--text-secondary);
-}
+.toggle-password:hover { color: var(--text); background: var(--surface-2); }
+.toggle-password:focus-visible { outline: none; box-shadow: var(--ring); }
 
-/* error messages */
-.error-message {
-    display: none;
-    font-size: 0.8rem;
-    color: #f87171;
-    background: rgba(248, 113, 113, 0.08);
-    border-left: 3px solid #f87171;
-    padding: 8px 12px;
-    border-radius: 6px;
-    margin-top: 4px;
-}
-.error-message.show {
-    display: block;
-}
+/* Errors written by login.js / signup.js */
+.error-message { display: none; color: var(--danger); font-size: 12.5px; margin-top: 6px; }
+.error-message.show { display: block; }
+.input-wrap:has(+ .error-message.show) input { border-color: var(--danger); }
 
-/* password strength meter */
-.password-strength {
-    display: flex;
-    gap: 6px;
-    margin-top: 4px;
-}
-.password-strength .bar {
-    flex: 1;
-    height: 4px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
-    transition: var(--transition);
-}
-.password-strength .bar.active.weak {
-    background: #f87171;
-}
-.password-strength .bar.active.medium {
-    background: #fbbf24;
-}
-.password-strength .bar.active.strong {
-    background: #6ee7b7;
-}
-.strength-text {
-    font-size: 0.7rem;
-    color: var(--text-muted);
-    margin-top: 2px;
-    text-align: right;
-}
+.auth-alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 16px; border-radius: var(--radius);
+    font-size: 13px; line-height: 1.45; background: var(--danger-soft); color: var(--danger); }
+.auth-alert i { margin-top: 2px; }
+.field-errors { color: var(--danger); font-size: 12.5px; margin-top: 6px; line-height: 1.4; }
 
-/* ——— BUTTONS ——— */
 .btn-submit {
-    width: 100%;
-    padding: 14px;
-    border: none;
-    border-radius: 60px;
-    background: var(--accent-gradient);
-    color: #0b0e1a;
-    font-weight: 700;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: var(--transition);
-    box-shadow: var(--shadow-glow);
-    font-family: 'Inter', sans-serif;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    margin-top: 6px;
+    width: 100%; height: 40px; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--on-accent);
+    font: 500 14px var(--font); cursor: pointer; transition: background-color .12s;
 }
-.btn-submit:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 12px 50px rgba(124, 109, 240, 0.4);
-}
-.btn-submit:active {
-    transform: scale(0.98);
-}
+.btn-submit:hover { background: var(--accent-hover); text-decoration: none; }
+.btn-submit:focus-visible { outline: none; box-shadow: var(--ring); }
+a.btn-submit { color: var(--on-accent); }
 
-.auth-footer {
-    text-align: center;
-    margin-top: 22px;
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-}
-.auth-footer a {
-    color: var(--accent-2);
-    text-decoration: none;
-    font-weight: 600;
-    transition: var(--transition);
-}
-.auth-footer a:hover {
-    color: #fff;
-    text-decoration: underline;
-}
+.auth-footer { text-align: center; margin-top: 18px; font-size: 13.5px; color: var(--text-3); }
 
-/* ——— RESPONSIVE ——— */
-@media (max-width: 500px) {
-    .auth-container {
-        padding: 28px 20px 24px;
-    }
-    .auth-header .logo {
-        font-size: 1.5rem;
-    }
-    .auth-tabs button {
-        font-size: 0.8rem;
-        padding: 8px 0;
-    }
-    .form-group .input-wrap input {
-        padding: 12px 12px 12px 40px;
-        font-size: 0.9rem;
-    }
-}
+/* Password rules on the sign-up page */
+.password-requirements { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
+.requirements-title { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; }
+.password-requirements ul { list-style: none; display: grid; gap: 3px; }
+.password-requirements li { font-size: 12.5px; color: var(--text-3); display: flex; align-items: center; gap: 8px; transition: color .15s; }
+.password-requirements li i { font-size: 5px; width: 10px; text-align: center; }
+.password-requirements li.met { color: var(--success); }
+.password-requirements li.met i::before { content: "\f00c"; font-size: 10px; }
 
-/* ——— UTILITY ——— */
-.hidden {
-    display: none !important;
-}
+/* Password strength bars (signup.js), if present */
+.password-strength { display: flex; gap: 4px; margin-top: 8px; }
+.password-strength .bar { flex: 1; height: 3px; border-radius: 3px; background: var(--surface-3); }
+.password-strength .bar.active.weak { background: var(--danger); }
+.password-strength .bar.active.medium { background: var(--warning); }
+.password-strength .bar.active.strong { background: var(--success); }
 
-/* small animation for floating card */
-@keyframes floatPulse {
-    0%,
-    100% {
-        transform: translateY(0px);
-    }
-    50% {
-        transform: translateY(-6px);
-    }
-}
-.auth-container {
-    animation: floatPulse 6s ease-in-out infinite, fadeUp 0.8s ease forwards;
-}
-.auth-container:hover {
-    animation-play-state: paused;
-}
+/* Password reset pages */
+.reset-intro { color: var(--text-2); font-size: 13.5px; line-height: 1.6; margin: 0 0 20px; }
+.reset-center { text-align: center; }
+.reset-icon { width: 48px; height: 48px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 18px; color: var(--accent-text); background: var(--accent-soft); }
+.reset-icon.ok { color: var(--success); background: var(--success-soft); }
+.reset-icon.bad { color: var(--danger); background: var(--danger-soft); }
 
-/* django-like error list styling for demo */
-.errorlist {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 4px 0;
-    font-size: 0.8rem;
-    color: #f87171;
-}
-.errorlist li {
-    padding: 2px 0;
-}
-
-/* ===== Password Strength Meter ===== */
-.password-strength {
-    display: flex;
-    gap: 6px;
-    margin-top: 8px;
-    height: 4px;
-}
-
-.password-strength .bar {
-    flex: 1;
-    height: 4px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
-    transition: background 0.25s ease;
-}
-
-.password-strength .bar.active.weak {
-    background: #f87171;
-}
-.password-strength .bar.active.medium {
-    background: #fbbf24;
-}
-.password-strength .bar.active.strong {
-    background: #6ee7b7;
-}
-
-.strength-text {
-    font-size: 0.72rem;
-    color: var(--text-muted, #6b7aa3);
-    margin-top: 4px;
-    text-align: right;
-    transition: color 0.25s ease;
-}
-
-/* ===== Password Requirements Checklist ===== */
-.password-requirements {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--border-glass);
-    border-radius: var(--radius-sm);
-    padding: 12px 14px;
-    margin-top: 10px;
-    font-size: 0.75rem;
-}
-
-.password-requirements .requirements-title {
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    margin-bottom: 8px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.password-requirements .requirements-title i {
-    color: var(--accent-2);
-}
-
-.password-requirements ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.password-requirements li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text-muted);
-    transition: color 0.25s ease, transform 0.25s ease;
-    line-height: 1.3;
-}
-
-.password-requirements li i {
-    font-size: 0.55rem;
-    width: 14px;
-    text-align: center;
-    color: var(--text-muted);
-    transition: color 0.25s ease;
-}
-
-.password-requirements li.met {
-    color: var(--accent-3);
-    transform: translateX(2px);
-}
-
-.password-requirements li.met i {
-    color: var(--accent-3);
+@media (max-width: 480px) {
+    body.auth { padding-top: 32px; }
+    .auth-card { padding: 22px 18px; }
 }

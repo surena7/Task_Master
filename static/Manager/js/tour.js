@@ -24,7 +24,7 @@
         { page: "dashboard", target: '[data-tour="sidebar"]', shape: "pill", icon: "compass",
           topic: "Getting around",
           title: "Getting around",
-          text: "This bar takes you everywhere: your dashboard, new tasks, goals, tags and the leaderboard. Hover an icon to see its name." },
+          text: "The menu takes you everywhere: your tasks, goals and the leaderboard. On a phone it becomes the bar along the top of the screen." },
         { page: "dashboard", target: '[data-tour="new-task"]', shape: "pill", icon: "plus-circle",
           topic: "Creating tasks",
           title: "Create a task",
@@ -63,7 +63,7 @@
           text: "Click a name in the top 10 to visit that player's profile. If you're not in the top 10 yet, your own place is shown at the bottom." },
         { page: "profile", target: '[data-tour="avatar"]', shape: "circle", icon: "user",
           title: "Your profile",
-          text: "Your initials at the bottom of the sidebar open this page: your stats, account settings and more." },
+          text: "Your initials in the menu (bottom-left on a computer, top-right on a phone) open this page: your stats, account settings and more." },
         { page: "profile", target: '[data-tour="achievements"]', shape: "rounded", icon: "award",
           topic: "Achievements",
           title: "Achievements",
@@ -114,7 +114,8 @@
         document.addEventListener("keydown", onKey);
         window.addEventListener("resize", reposition);
         window.addEventListener("scroll", reposition, true);
-        requestAnimationFrame(function () { root.classList.add("show"); });
+        const shown = root;   // the tour may already be closed by the next frame (e.g. "Skip" pressed at once)
+        requestAnimationFrame(function () { if (root === shown) shown.classList.add("show"); });
     }
 
     function destroy() {
@@ -355,9 +356,20 @@
         save(index);
         current = index;
         target = el;
-        el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
         renderCard(step, index);
         card.style.visibility = "hidden";
+        if (window.innerWidth < 640) {
+            // Phones: the card is a sheet along the bottom, so center the target in the
+            // space above it (and below the pinned top bar) instead of in the whole screen.
+            card.classList.add("tm-sheet");
+            const topBar = 64, sheet = card.offsetHeight + 16;
+            const r = el.getBoundingClientRect();
+            const room = window.innerHeight - sheet - topBar;
+            const wantTop = topBar + Math.max(8, (room - r.height) / 2);
+            window.scrollBy({ top: r.top - wantTop, behavior: reduceMotion ? "auto" : "smooth" });
+        } else {
+            el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+        }
         setTimeout(function () {
             if (!root || current !== index) return;
             const rect = rectFor(el, step.shape);

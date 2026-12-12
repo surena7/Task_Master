@@ -1,300 +1,295 @@
 {% extends "Manager/app_base.html" %}
 {% load streak_tags achievement_tags %}
 
-{% block title %}Task Master · Your Profile{% endblock %}
+{% block title %}Your profile · TaskMaster{% endblock %}
 
 {% block extra_css %}
-        .hero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
-        .hero .big-avatar {
-            width: 84px; height: 84px; border-radius: 50%; flex-shrink: 0;
-            display: flex; align-items: center; justify-content: center;
-            background: var(--accent-gradient); color: #0b0e1a; font-size: 1.9rem; font-weight: 800;
-            box-shadow: var(--shadow-glow);
-        }
-        .hero h1 { font-size: 1.6rem; font-weight: 700; }
-        .hero .handle { color: var(--text-secondary); font-size: .95rem; margin-top: 2px; }
-        .hero .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-
-        .stat a { text-decoration: none; }
-
-        .streak-card { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-bottom: 16px;
-            background: radial-gradient(circle at 10% 50%, rgba(249,115,22,.10), transparent 55%), var(--bg-card); }
-        .streak-card.at-risk { border-color: rgba(251, 191, 36, .35); }
-        .streak-card-text { flex: 1 1 220px; min-width: 0; }
-        .streak-card .label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
-        .streak-big { font-size: 2.4rem; font-weight: 800; line-height: 1.1; margin-top: 4px; }
-        .streak-big span { font-size: 1rem; font-weight: 500; color: var(--text-secondary); }
-        .streak-stage-name { font-weight: 600; color: var(--accent-2); margin-top: 2px; }
-        .streak-note { font-size: .85rem; color: var(--text-secondary); margin-top: 8px; line-height: 1.5; }
-        .streak-card-side { display: flex; flex-direction: column; gap: 10px; font-size: .85rem; min-width: 170px; }
-        .streak-card-side div { display: flex; flex-direction: column; gap: 2px; }
-        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
-        dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 18px; font-size: .88rem; }
-        dl.facts dt { color: var(--text-muted); }
-        dl.facts dd { word-break: break-word; }
-
+        .profile-head .avatar.xl { flex-shrink: 0; }
+        .profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; margin-bottom: 16px; }
         .done-list { list-style: none; }
-        .done-list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border-glass); font-size: .86rem; }
-        .done-list li:last-child { border-bottom: none; }
-        .done-list a { color: var(--text-primary); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .done-list a:hover { color: var(--accent-2); }
-        .done-list .when { color: var(--text-muted); font-size: .75rem; white-space: nowrap; }
-
-        h2.section-title { font-size: 1.1rem; font-weight: 700; margin: 28px 0 14px; display: flex; align-items: center; gap: 10px; }
-        h2.section-title i { color: var(--accent-2); }
-        .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-        .settings-card { scroll-margin-top: 20px; transition: border-color .3s, box-shadow .3s; }
-        .settings-card.highlight { border-color: var(--accent-1); box-shadow: 0 0 0 3px rgba(124,109,240,.15); }
-        .settings-card p.lead { color: var(--text-secondary); font-size: .84rem; margin: -6px 0 14px; line-height: 1.5; }
-        .settings-card form { display: flex; flex-direction: column; gap: 10px; }
-        .settings-card label { font-size: .78rem; color: var(--text-secondary); font-weight: 500; }
-        .settings-card input[type=text], .settings-card input[type=email], .settings-card input[type=password] {
-            width: 100%; background: var(--bg-secondary); border: 1px solid var(--border-glass); color: var(--text-primary);
-            border-radius: var(--radius-sm); padding: 10px 12px; font: .88rem 'Inter', sans-serif; margin-top: 4px;
+        .done-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; min-width: 0; }
+        .done-list li:last-child { border-bottom: 0; }
+        .done-list li > a, .done-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+        .done-list .when { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+        .setting .s-body form label.switch-row { flex-direction: row; align-items: center; margin: 0; font-size: 13.5px; }
+        .setting .s-body .actions { display: flex; justify-content: flex-start; margin-top: 4px; }
+        .setting .s-body .help { margin: -6px 0 12px; }
+        .devices-label { font-size: 12px; color: var(--text-3); font-weight: 500; margin: 18px 0 4px; }
+        .tour-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-3); }
+        .profile-head h1, .done-list a, dl.facts dd { overflow-wrap: anywhere; }
+        @media (max-width: 1000px) { .profile-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 700px), (max-height: 500px) {
+            .setting .s-body { padding: 4px 16px 16px; }
+            .setting .s-body .row-2 { grid-template-columns: 1fr; }
+            .streak-card .streak-side { width: 100%; }
         }
-        .settings-card input:focus { outline: none; border-color: var(--accent-1); }
-        .settings-card .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .settings-card .actions { display: flex; justify-content: flex-end; margin-top: 4px; }
-        .errorlist { list-style: none; color: #fca5a5; font-size: .78rem; margin-top: 4px; }
-        .errorlist li::before { content: "⚠ "; }
-        .danger { border-color: rgba(248, 113, 113, .35); }
-        .danger h3 i { color: var(--danger); }
-        .locked { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--radius-sm); background: rgba(255,255,255,.03); border: 1px dashed var(--border-glass); font-size: .84rem; color: var(--text-secondary); }
-        @media (max-width: 480px) { .settings-card .row-2 { grid-template-columns: 1fr; } }
 {% endblock %}
 
 {% block content %}
     {% with me=request.user %}
-    <!-- ====== Header ====== -->
-    <div class="hero">
-        <div class="big-avatar">{{ me.username|slice:":2"|upper }}</div>
-        <div style="min-width:0;">
+    <!-- Header -->
+    <div class="profile-head">
+        <span class="avatar xl">{{ me.username|slice:":2"|upper }}</span>
+        <div class="who">
             <h1>{% if me.get_full_name %}{{ me.get_full_name }}{% else %}{{ me.username }}{% endif %}</h1>
             <div class="handle">@{{ me.username }} · {{ me.email }}</div>
             <div class="pills">
-                {% if place %}<a href="{% url 'Manager:leader-board' %}" class="pill muted" style="text-decoration:none;"><i class="fas fa-trophy"></i> #{{ place }} of {{ ranked_users }}</a>{% endif %}
-                <span class="pill muted">{% streak_flame me.streak size="sm" at_risk=me.streak_at_risk show_number=True %} day streak</span>
-                {% if me.is_superuser %}<span class="pill admin"><i class="fas fa-user-shield"></i> Superuser</span>{% elif me.is_staff %}<span class="pill staff">Staff</span>{% else %}<span class="pill muted">Member</span>{% endif %}
-                <span class="pill muted"><i class="far fa-calendar-alt"></i> Joined {{ me.date_joined|date:"M Y" }}</span>
+                {% if place %}<a href="{% url 'Manager:leader-board' %}" class="pill"><i class="fas fa-trophy"></i> #{{ place }} of {{ ranked_users }}</a>{% endif %}
+                {% if me.is_superuser %}<span class="pill admin">Superuser</span>{% elif me.is_staff %}<span class="pill staff">Staff</span>{% else %}<span class="pill muted">Member</span>{% endif %}
+                <span class="pill muted">Joined {{ me.date_joined|date:"M Y" }}</span>
             </div>
         </div>
     </div>
 
-    <!-- ====== Daily streak ====== -->
-    <div class="card streak-card{% if me.streak_at_risk %} at-risk{% endif %}">
-        <div class="streak-card-flame">{% streak_flame me.streak size="xl" at_risk=me.streak_at_risk %}</div>
-        <div class="streak-card-text">
-            <div class="label">Daily streak</div>
-            <div class="streak-big">{{ me.streak }} <span>day{{ me.streak|pluralize }}</span></div>
-            <div class="streak-stage-name">{{ me.streak|flame_stage_name }}</div>
-            <div class="streak-note">
-                {% if not me.streak %}Complete a task today to light your flame.
-                {% elif me.streak_at_risk %}<strong style="color:#fbbf24;">You haven't completed a task today. Do one before midnight to keep your streak!</strong>
-                {% else %}You completed a task today. Come back tomorrow to keep it growing.{% endif %}
-            </div>
-        </div>
-        <div class="streak-card-side">
-            <div><span class="muted">Best streak</span><strong>{{ me.longest_streak }} day{{ me.longest_streak|pluralize }}</strong></div>
-            {% streak_next_stage me.streak as next_stage %}
-            {% if next_stage %}<div><span class="muted">Next flame</span><strong>{{ next_stage }}</strong></div>{% endif %}
-        </div>
-    </div>
-
-    <!-- ====== Stats ====== -->
+    <!-- Stats -->
     <div class="stats-grid">
-        <div class="stat"><div class="label">Points</div><div class="value" style="color:var(--accent-3);">{{ me.scores }}</div>
+        <div class="stat"><div class="label">Points</div><div class="value">{{ me.scores }}</div>
             <div class="hint">{% if place %}<a href="{% url 'Manager:leader-board' %}">Rank #{{ place }} of {{ ranked_users }}</a>{% else %}not ranked{% endif %}</div></div>
         <div class="stat"><div class="label">Completed</div><div class="value">{{ me.total_completed_tasks }}</div><div class="hint">tasks, all time</div></div>
-        <div class="stat"><div class="label">Today</div><div class="value">{{ today_completed }}</div><div class="hint">{% if scoring_left %}done today · {{ scoring_left }} more earn points{% else %}daily points limit reached{% endif %}</div></div>
+        <div class="stat"><div class="label">Today</div><div class="value">{{ today_completed }}</div><div class="hint">{% if scoring_left %}{{ scoring_left }} more earn points{% else %}daily points limit reached{% endif %}</div></div>
         <div class="stat"><div class="label">Open tasks</div><div class="value">{{ pending_count }}</div><div class="hint">{% if overdue_count %}<span style="color:var(--danger);">{{ overdue_count }} overdue</span>{% else %}none overdue{% endif %} · {{ task_count }} total</div></div>
         <div class="stat"><div class="label">Goals</div><div class="value">{{ goal_count }}</div><div class="hint">{{ goals_completed }} completed · {{ goal_progress }}% avg.</div></div>
         <div class="stat"><div class="label">Recurring</div><div class="value">{{ recurring_count }}</div><div class="hint">active schedule{{ recurring_count|pluralize }}</div></div>
     </div>
 
-    <!-- ====== Achievements ====== -->
-    {% with ach=achievements %}
-    <div class="card settings-card" id="achievements" data-tour="achievements" style="margin-bottom:16px;">
-        <h3><i class="fas fa-award"></i> Achievements</h3>
-        <div class="ach-summary">
-            <div class="count">{{ ach.unlocked_count }} <span>/ {{ ach.total }} unlocked</span></div>
-            <div class="bar" role="progressbar" aria-valuenow="{{ ach.percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ ach.percent }}%;"></span></div>
-            <div class="ach-tiers">
-                {% for code, t in ach.tiers.items %}<span class="ach-tier ach-{{ code }}" title="{{ t.name }} achievements">{{ t.name }} {{ t.have }}/{{ t.total }}</span>{% endfor %}
-            </div>
-        </div>
-        <div class="ach-grid" id="achGrid">
-            {% for item in ach.items %}
-            <div class="ach-card ach-{{ item.a.tier }}{% if not item.unlocked %} locked{% endif %}{% if forloop.counter > 8 %} ach-hidden{% endif %}">
-                {% achievement_badge item.a unlocked=item.unlocked size="md" %}
-                <div class="info">
-                    <div class="name">{{ item.a.name }}</div>
-                    <div class="desc">{{ item.a.description }}</div>
-                    <div class="meta">
-                        <span class="ach-tier">{{ item.a.tier_name }}</span>
-                        {% if item.unlocked %}<span><i class="fas fa-check" style="color:var(--accent-3);"></i> {{ item.unlocked_at|date:"M d, Y" }}</span>
-                        {% else %}<span>{{ item.progress_text }}</span>{% endif %}
-                    </div>
-                    {% if not item.unlocked %}<div class="prog"><span style="width:{{ item.progress }}%;"></span></div>{% endif %}
+    <div class="profile-grid">
+        <div class="stack">
+            <!-- Daily streak -->
+            <div class="card streak-card{% if me.streak_at_risk %} at-risk{% endif %}">
+                {% streak_flame me.streak size="md" at_risk=me.streak_at_risk %}
+                <div class="text">
+                    <div class="big">{{ me.streak }} <small>day streak</small></div>
+                    <div class="stage">{{ me.streak|flame_stage_name }}</div>
+                    {% if not me.streak %}<div class="note">Complete a task today to light your flame.</div>
+                    {% elif me.streak_at_risk %}<div class="note warn">You haven't completed a task today. Do one before midnight to keep your streak.</div>
+                    {% else %}<div class="note">You completed a task today. Come back tomorrow to keep it going.</div>{% endif %}
+                </div>
+                <div class="streak-side">
+                    <div>Best<strong>{{ me.longest_streak }} day{{ me.longest_streak|pluralize }}</strong></div>
+                    {% streak_next_stage me.streak as next_stage %}
+                    {% if next_stage %}<div>Next flame<strong>{{ next_stage }}</strong></div>{% endif %}
                 </div>
             </div>
-            {% endfor %}
+
+            <!-- Achievements -->
+            {% with ach=achievements %}
+            <section class="card" id="achievements" data-tour="achievements">
+                <h3>Achievements</h3>
+                <div class="ach-summary">
+                    <div class="count">{{ ach.unlocked_count }} <span>/ {{ ach.total }} unlocked</span></div>
+                    <div class="bar" role="progressbar" aria-valuenow="{{ ach.percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ ach.percent }}%;"></span></div>
+                    <div class="ach-tiers">
+                        {% for code, t in ach.tiers.items %}<span class="ach-tier ach-{{ code }}" title="{{ t.name }} achievements">{{ t.name }} {{ t.have }}/{{ t.total }}</span>{% endfor %}
+                    </div>
+                </div>
+                <div class="ach-grid" id="achGrid">
+                    {% for item in ach.items %}
+                    <div class="ach-card ach-{{ item.a.tier }}{% if not item.unlocked %} locked{% endif %}{% if forloop.counter > 8 %} ach-hidden{% endif %}">
+                        {% achievement_badge item.a unlocked=item.unlocked size="md" %}
+                        <div class="info">
+                            <div class="name">{{ item.a.name }}</div>
+                            <div class="desc">{{ item.a.description }}</div>
+                            <div class="meta">
+                                <span class="ach-tier">{{ item.a.tier_name }}</span>
+                                {% if item.unlocked %}<span><i class="fas fa-check" style="color:var(--success);"></i> {{ item.unlocked_at|date:"M j, Y" }}</span>
+                                {% else %}<span>{{ item.progress_text }}</span>{% endif %}
+                            </div>
+                            {% if not item.unlocked %}<div class="prog"><span style="width:{{ item.progress }}%;"></span></div>{% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if ach.items|length > 8 %}
+                <div class="ach-more">
+                    <button type="button" class="btn" id="achMore" aria-expanded="false" aria-controls="achGrid"
+                            data-more="Show all achievements ({{ ach.items|length|add:'-8' }} more)" data-less="Show fewer">
+                        <i class="fas fa-chevron-down"></i> <span>Show all achievements ({{ ach.items|length|add:"-8" }} more)</span>
+                    </button>
+                </div>
+                {% endif %}
+            </section>
+            {% endwith %}
         </div>
-        {% if ach.items|length > 8 %}
-        <div class="ach-more">
-            <button type="button" class="btn" id="achMore" aria-expanded="false" aria-controls="achGrid"
-                    data-more="Show all achievements ({{ ach.items|length|add:'-8' }} more)" data-less="Show fewer">
-                <i class="fas fa-chevron-down"></i> <span>Show all achievements ({{ ach.items|length|add:"-8" }} more)</span>
-            </button>
+
+        <div class="stack">
+            <!-- Account -->
+            <section class="card">
+                <h3>Account</h3>
+                <dl class="facts">
+                    <dt>Username</dt><dd>{{ me.username }}</dd>
+                    <dt>Email</dt><dd>{{ me.email }}</dd>
+                    <dt>Name</dt><dd>{% if me.get_full_name %}{{ me.get_full_name }}{% else %}<span class="muted">Not set</span>{% endif %}</dd>
+                    <dt>Role</dt><dd>{{ me.get_role_display }}</dd>
+                    <dt>Joined</dt><dd>{{ me.date_joined|date:"M j, Y" }}</dd>
+                    <dt>Last login</dt><dd>{% if me.last_login %}{{ me.last_login|date:"M j, Y · g:i A" }}{% else %}—{% endif %}</dd>
+                </dl>
+                <div class="tour-line">
+                    <span>Need a refresher?</span>
+                    <a href="{% url 'Manager:dashboard' %}?tour=start" class="btn btn-sm"><i class="fas fa-route"></i> Replay the tour</a>
+                </div>
+            </section>
+
+            <!-- Recently completed -->
+            <section class="card">
+                <h3>Recently completed</h3>
+                {% if recent_done %}
+                <ul class="done-list">
+                    {% for task in recent_done %}
+                    <li><a href="{% url 'Manager:task_detail' task.pk %}">{{ task.title }}</a>
+                        <span class="when">{% if task.completed_at %}{{ task.completed_at|timesince }} ago{% endif %}</span></li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                    <p class="muted" style="font-size:13.5px;">Nothing completed yet. Finish a task to earn points.</p>
+                {% endif %}
+            </section>
         </div>
-        {% endif %}
     </div>
-    {% endwith %}
 
-    <div class="grid-2">
-        <!-- Account info -->
-        <div class="card">
-            <h3><i class="fas fa-id-card"></i> Account</h3>
-            <dl class="facts">
-                <dt>Username</dt><dd>{{ me.username }}</dd>
-                <dt>Email</dt><dd>{{ me.email }}</dd>
-                <dt>Name</dt><dd>{% if me.get_full_name %}{{ me.get_full_name }}{% else %}<span class="muted">Not set</span>{% endif %}</dd>
-                <dt>Role</dt><dd>{{ me.get_role_display }}</dd>
-                <dt>Joined</dt><dd>{{ me.date_joined|date:"M d, Y" }}</dd>
-                <dt>Last login</dt><dd>{% if me.last_login %}{{ me.last_login|date:"M d, Y H:i" }}{% else %}—{% endif %}</dd>
-                <dt>Username change</dt><dd>{% if me.can_change_username %}1 change available{% else %}Used{% if me.username_changed_at %} on {{ me.username_changed_at|date:"M d, Y" }}{% endif %}{% endif %}</dd>
-            </dl>
-            <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-glass);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                <span class="muted" style="font-size:.82rem;">New here, or need a refresher?</span>
-                <a href="{% url 'Manager:dashboard' %}?tour=start" class="btn"><i class="fas fa-route"></i> Replay the tour</a>
-            </div>
-        </div>
-
-        <!-- Recently completed -->
-        <div class="card">
-            <h3><i class="fas fa-check-circle"></i> Recently completed</h3>
-            {% if recent_done %}
-            <ul class="done-list">
-                {% for task in recent_done %}
-                <li><a href="{% url 'Manager:task_detail' task.pk %}">{{ task.title }}</a>
-                    <span class="when">{% if task.completed_at %}{{ task.completed_at|timesince }} ago{% endif %}</span></li>
-                {% endfor %}
-            </ul>
-            {% else %}
-                <div class="muted" style="font-size:.86rem;">Nothing completed yet. Finish a task to earn points!</div>
-            {% endif %}
-        </div>
-    </div>
-
-    <!-- ====== Settings ====== -->
-    <h2 class="section-title"><i class="fas fa-user-cog"></i> Edit your account</h2>
-    <div class="settings-grid">
+    <!-- Settings -->
+    <h2 class="section-title">Settings</h2>
+    <div class="card settings">
 
         <!-- Notifications -->
-        <div class="card settings-card {% if open_section == 'notifications' %}highlight{% endif %}" id="notifications" data-tour="notifications">
-            <h3><i class="fas fa-bell"></i> Reminder notifications</h3>
-            <p class="lead">Get task reminders as notifications on your phone or computer, even when TaskMaster isn't open. Turn them on once on each device you use.</p>
-            <div data-push-widget data-reload-on-change><div class="muted" style="font-size:.85rem;">Checking this device…</div></div>
-            {% if devices %}
-            <div style="margin-top:16px;">
-                <div class="muted" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">Your devices</div>
+        <details class="setting{% if open_section == 'notifications' %} highlight{% endif %}" id="notifications" data-tour="notifications" {% if open_section == 'notifications' or not open_section %}open{% endif %}>
+            <summary><i class="far fa-bell"></i><span class="s-text"><strong>Reminder notifications</strong><small>On your phone or computer, even when TaskMaster is closed</small></span><i class="fas fa-chevron-right chev"></i></summary>
+            <div class="s-body">
+                <p class="lead">Turn them on once on each device you use.</p>
+                <div class="tz-line"><i class="far fa-clock"></i> Times use your clock: <strong>{{ time_zone }}</strong> · now {{ local_now|date:"g:i A" }}</div>
+                <div data-push-widget data-reload-on-change><div class="muted" style="font-size:13px;">Checking this device…</div></div>
+
+                <!-- Backup: email when no device can show the reminder -->
+                <form method="post" class="email-backup">
+                    {% csrf_token %}
+                    <input type="hidden" name="form" value="reminder_email" />
+                    <label class="switch-row">
+                        <span class="switch-text">
+                            <strong><i class="far fa-envelope"></i> Email me if no device gets it</strong>
+                            <small>{% if email_reminders_available %}A backup: when none of your devices can show a reminder, it's sent to {{ me.email }}.{% else %}Not available yet: email isn't set up on this server.{% endif %}</small>
+                        </span>
+                        <input type="checkbox" name="email_reminders" class="switch" {% if me.email_reminders %}checked{% endif %}
+                               {% if not email_reminders_available %}disabled{% endif %} onchange="this.form.submit()" aria-label="Email me reminders no device could show" />
+                    </label>
+                    <noscript><button type="submit" class="btn">Save</button></noscript>
+                    {% if email_reminders_available and me.email_reminders %}
+                    <button type="button" class="push-test-btn push-test-btn--email" data-email-test="{% url 'Manager:push_test_email' %}">
+                        <span class="pt-icon"><i class="fas fa-envelope-open-text"></i></span>
+                        <span class="pt-text"><strong>Send a test email</strong><small>Check the backup reaches your inbox</small></span>
+                        <span class="pt-arrow"><i class="fas fa-chevron-right"></i></span>
+                    </button>
+                    {% endif %}
+                </form>
+                {% if devices %}
+                <div class="devices-label">Your devices</div>
                 <ul class="done-list">
                     {% for d in devices %}
                     <li>
-                        <span><i class="fas {% if d.is_phone %}fa-mobile-alt{% else %}fa-desktop{% endif %}" style="color:var(--accent-2);width:18px;"></i> {{ d.device_name }}
-                            <span class="when">· added {{ d.created_at|date:"M d, Y" }}</span></span>
+                        <span><i class="fas {% if d.is_phone %}fa-mobile-screen{% else %}fa-desktop{% endif %}" style="color:var(--text-3);width:18px;"></i> {{ d.device_name }}
+                            <span class="when">· added {{ d.created_at|date:"M j, Y" }}</span></span>
                         <form method="post" action="{% url 'Manager:push_remove_device' d.pk %}" data-confirm-title="Remove this device?" data-confirm-item="{{ d.device_name }}" data-confirm-ok="Remove" data-confirm="Reminders will no longer be sent to this device. You can turn them on again from it later.">
                             {% csrf_token %}
-                            <button type="submit" class="btn" style="padding:4px 10px;font-size:.75rem;" title="Remove this device"><i class="fas fa-times"></i></button>
+                            <button type="submit" class="icon-btn danger" title="Remove this device" aria-label="Remove this device"><i class="fas fa-xmark"></i></button>
                         </form>
                     </li>
                     {% endfor %}
                 </ul>
+                {% endif %}
             </div>
-            {% endif %}
-        </div>
+        </details>
 
         <!-- Name -->
         {% with form=forms.details %}
-        <div class="card settings-card {% if open_section == 'details' %}highlight{% endif %}" id="details">
-            <h3><i class="fas fa-user"></i> Your name</h3>
-            <p class="lead">Optional. Shown on your profile.</p>
-            <form method="post">
-                {% csrf_token %}<input type="hidden" name="form" value="details" />
-                <div class="row-2">
-                    <label>First name{{ form.first_name }}{{ form.first_name.errors }}</label>
-                    <label>Last name{{ form.last_name }}{{ form.last_name.errors }}</label>
-                </div>
-                <div class="actions"><button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save name</button></div>
-            </form>
-        </div>
+        <details class="setting{% if open_section == 'details' %} highlight{% endif %}" id="details" {% if open_section == 'details' %}open{% endif %}>
+            <summary><i class="far fa-user"></i><span class="s-text"><strong>Name</strong><small>{% if me.get_full_name %}{{ me.get_full_name }}{% else %}Not set{% endif %}</small></span><i class="fas fa-chevron-right chev"></i></summary>
+            <div class="s-body">
+                <p class="lead">Optional. Shown on your profile.</p>
+                <form method="post">
+                    {% csrf_token %}<input type="hidden" name="form" value="details" />
+                    <div class="row-2">
+                        <label>First name{{ form.first_name }}{{ form.first_name.errors }}</label>
+                        <label>Last name{{ form.last_name }}{{ form.last_name.errors }}</label>
+                    </div>
+                    <div class="actions"><button type="submit" class="btn btn-primary">Save name</button></div>
+                </form>
+            </div>
+        </details>
         {% endwith %}
 
         <!-- Username -->
         {% with form=forms.username %}
-        <div class="card settings-card {% if open_section == 'username' %}highlight{% endif %}" id="username">
-            <h3><i class="fas fa-at"></i> Username</h3>
+        <details class="setting{% if open_section == 'username' %} highlight{% endif %}" id="username" {% if open_section == 'username' %}open{% endif %}>
+            <summary><i class="fas fa-at"></i><span class="s-text"><strong>Username</strong><small>{{ me.username }} · {% if me.can_change_username %}1 change available{% else %}change used{% endif %}</small></span><i class="fas fa-chevron-right chev"></i></summary>
+            <div class="s-body">
             {% if me.can_change_username %}
-                <p class="lead">Your username is <strong>{{ me.username }}</strong>. It's shown on the leaderboard. <strong>You can change it only once</strong>, so choose carefully.</p>
+                <p class="lead">It's shown on the leaderboard. <strong>You can change it only once</strong>, so choose carefully.</p>
                 <form method="post" data-confirm-title="Change your username?" data-confirm-ok="Change it" data-confirm-tone="warning" data-confirm="You can only change your username once, so make sure it's the one you want.">
                     {% csrf_token %}<input type="hidden" name="form" value="username" />
                     <label>New username{{ form.username }}{{ form.username.errors }}</label>
-                    <div class="help" style="margin-top:0;">3–30 characters: letters, numbers, dots, underscores and hyphens.</div>
-                    <div class="actions"><button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Change username</button></div>
+                    <div class="help">3–30 characters: letters, numbers, dots, underscores and hyphens.</div>
+                    <div class="actions"><button type="submit" class="btn btn-primary">Change username</button></div>
                 </form>
             {% else %}
-                <p class="lead">Your username is <strong>{{ me.username }}</strong>.</p>
-                <div class="locked"><i class="fas fa-lock" style="margin-top:2px;"></i>
-                    <span>You already used your one username change{% if me.username_changed_at %} on {{ me.username_changed_at|date:"M d, Y" }}{% endif %}. If you need another, ask an admin.</span></div>
+                <div class="locked-note"><i class="fas fa-lock" style="margin-top:3px;"></i>
+                    <span>You already used your one username change{% if me.username_changed_at %} on {{ me.username_changed_at|date:"M j, Y" }}{% endif %}. If you need another, ask an admin.</span></div>
             {% endif %}
-        </div>
+            </div>
+        </details>
         {% endwith %}
 
         <!-- Email -->
         {% with form=forms.email %}
-        <div class="card settings-card {% if open_section == 'email' %}highlight{% endif %}" id="email">
-            <h3><i class="fas fa-envelope"></i> Email</h3>
-            <p class="lead">You log in with <strong>{{ me.email }}</strong>. Confirm with your password to change it.</p>
-            <form method="post">
-                {% csrf_token %}<input type="hidden" name="form" value="email" />
-                <label>New email{{ form.email }}{{ form.email.errors }}</label>
-                <label>Current password{{ form.current_password }}{{ form.current_password.errors }}</label>
-                <div class="actions"><button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Change email</button></div>
-            </form>
-        </div>
+        <details class="setting{% if open_section == 'email' %} highlight{% endif %}" id="email" {% if open_section == 'email' %}open{% endif %}>
+            <summary><i class="far fa-envelope"></i><span class="s-text"><strong>Email</strong><small>{{ me.email }}</small></span><i class="fas fa-chevron-right chev"></i></summary>
+            <div class="s-body">
+                <p class="lead">You log in with this address. Confirm with your password to change it.</p>
+                <form method="post">
+                    {% csrf_token %}<input type="hidden" name="form" value="email" />
+                    <label>New email{{ form.email }}{{ form.email.errors }}</label>
+                    <label>Current password{{ form.current_password }}{{ form.current_password.errors }}</label>
+                    <div class="actions"><button type="submit" class="btn btn-primary">Change email</button></div>
+                </form>
+            </div>
+        </details>
         {% endwith %}
 
         <!-- Password -->
         {% with form=forms.password %}
-        <div class="card settings-card {% if open_section == 'password' %}highlight{% endif %}" id="password">
-            <h3><i class="fas fa-key"></i> Password</h3>
-            <p class="lead">At least 8 characters with upper and lower case letters, a number and a symbol. You stay logged in here; other devices are logged out.</p>
-            <form method="post">
-                {% csrf_token %}<input type="hidden" name="form" value="password" />
-                <input type="text" name="username" value="{{ me.email }}" autocomplete="username" hidden />
-                <label>Current password{{ form.old_password }}{{ form.old_password.errors }}</label>
-                <label>New password{{ form.new_password1 }}{{ form.new_password1.errors }}</label>
-                <label>Repeat new password{{ form.new_password2 }}{{ form.new_password2.errors }}</label>
-                <div class="actions"><button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Change password</button></div>
-            </form>
-        </div>
+        <details class="setting{% if open_section == 'password' %} highlight{% endif %}" id="password" {% if open_section == 'password' %}open{% endif %}>
+            <summary><i class="fas fa-key"></i><span class="s-text"><strong>Password</strong><small>Other devices are logged out when you change it</small></span><i class="fas fa-chevron-right chev"></i></summary>
+            <div class="s-body">
+                <p class="lead">At least 8 characters with upper and lower case letters, a number and a symbol.</p>
+                <form method="post">
+                    {% csrf_token %}<input type="hidden" name="form" value="password" />
+                    <input type="text" name="username" value="{{ me.email }}" autocomplete="username" hidden />
+                    <label>Current password{{ form.old_password }}{{ form.old_password.errors }}</label>
+                    <div class="row-2">
+                        <label>New password{{ form.new_password1 }}{{ form.new_password1.errors }}</label>
+                        <label>Repeat new password{{ form.new_password2 }}{{ form.new_password2.errors }}</label>
+                    </div>
+                    <div class="actions"><button type="submit" class="btn btn-primary">Change password</button></div>
+                </form>
+            </div>
+        </details>
         {% endwith %}
 
         <!-- Delete -->
         {% with form=forms.delete %}
-        <div class="card settings-card danger {% if open_section == 'delete' %}highlight{% endif %}" id="delete">
-            <h3><i class="fas fa-trash-alt"></i> Delete account</h3>
+        <details class="setting danger{% if open_section == 'delete' %} highlight{% endif %}" id="delete" {% if open_section == 'delete' %}open{% endif %}>
+            <summary><i class="far fa-trash-can"></i><span class="s-text"><strong>Delete account</strong><small>Permanently remove your account and everything in it</small></span><i class="fas fa-chevron-right chev"></i></summary>
+            <div class="s-body">
             {% if is_last_superuser %}
-                <div class="locked"><i class="fas fa-user-shield" style="margin-top:2px;"></i>
-                    <span>You are the only superuser. Make someone else a superuser in the Control Panel before deleting your account.</span></div>
+                <div class="locked-note"><i class="fas fa-user-shield" style="margin-top:3px;"></i>
+                    <span>You are the only superuser. Make someone else a superuser in the Control panel before deleting your account.</span></div>
             {% else %}
-                <p class="lead">Permanently deletes your account with all your tasks, goals, tags and points. <strong>This cannot be undone.</strong></p>
+                <p class="lead">Deletes your account with all your tasks, goals, tags and points. <strong>This cannot be undone.</strong></p>
                 <form method="post" data-confirm-title="Delete your account?" data-confirm-item="{{ me.username }} · {{ me.email }}" data-confirm-ok="Delete my account" data-confirm="Your account and all your tasks, goals, tags, achievements and points are deleted forever. This can't be undone.">
                     {% csrf_token %}<input type="hidden" name="form" value="delete" />
                     <label>Your password{{ form.password }}{{ form.password.errors }}</label>
-                    <div class="actions"><button type="submit" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Delete my account</button></div>
+                    <div class="actions"><button type="submit" class="btn btn-danger solid">Delete my account</button></div>
                 </form>
             {% endif %}
-        </div>
+            </div>
+        </details>
         {% endwith %}
     </div>
     {% endwith %}
@@ -314,11 +309,12 @@
             });
         })();
 
-        // Bring the section you just used (or were sent to) into view.
+        // Open and bring into view the section you just used (or were sent to, e.g. /profile/#password).
         (function () {
-            const section = "{{ open_section|escapejs }}";
+            const section = "{{ open_section|escapejs }}" || location.hash.slice(1);
             const el = section && document.getElementById(section);
             if (!el) return;
+            if (el.tagName === 'DETAILS') el.open = true;
             el.classList.add('highlight');
             el.scrollIntoView({ block: 'start' });
             setTimeout(() => el.classList.remove('highlight'), 2500);

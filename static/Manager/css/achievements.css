@@ -8,7 +8,7 @@
 .ach-md { width: 64px; height: 64px; }
 .ach-lg { width: 112px; height: 112px; }
 .ach-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.ach-inner { fill: rgba(11, 14, 26, .55); }
+.ach-inner { fill: rgba(20, 22, 28, .42); }
 .ach-icon { position: relative; z-index: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
 .ach-sm .ach-icon { font-size: 13px; }
 .ach-md .ach-icon { font-size: 24px; }
@@ -23,51 +23,44 @@
 .ach-stop-1 { stop-color: var(--m1); }
 .ach-stop-2 { stop-color: var(--m2); }
 .ach-stop-3 { stop-color: var(--m3); }
-.ach-badge:not(.ach-locked) .ach-frame { filter: drop-shadow(0 3px 10px var(--glow)); }
-.ach-badge.ach-diamond:not(.ach-locked) .ach-frame,
-.ach-badge.ach-platinum:not(.ach-locked) .ach-frame { animation: ach-shimmer 3.2s ease-in-out infinite; }
-@keyframes ach-shimmer {
-    0%, 100% { filter: drop-shadow(0 3px 10px var(--glow)); }
-    50%      { filter: drop-shadow(0 3px 18px var(--glow)) brightness(1.08); }
-}
+.ach-badge:not(.ach-locked) .ach-frame { filter: drop-shadow(0 2px 8px var(--glow)); }
 
 /* Locked: muted, with a small lock */
-.ach-locked .ach-frame { filter: grayscale(1) brightness(.45); }
-.ach-locked .ach-icon { color: rgba(255, 255, 255, .35); text-shadow: none; }
+.ach-locked .ach-frame { filter: grayscale(1) opacity(.35); }
+.ach-locked .ach-icon { color: rgba(255, 255, 255, .75); text-shadow: none; }
 .ach-lock {
     position: absolute; right: -2px; bottom: -2px; z-index: 2;
-    font-size: 10px; color: #a8b3d9; background: #11162b; border: 1px solid rgba(255, 255, 255, .12);
+    font-size: 9px; color: var(--text-3, #6f7685); background: var(--surface, #fff); border: 1px solid var(--border, #e3e6eb);
     width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
 }
 .ach-sm .ach-lock { width: 14px; height: 14px; font-size: 8px; }
 
 /* Tier pill */
-.ach-tier { display: inline-block; font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-    padding: 2px 8px; border-radius: 999px; color: var(--m2); background: color-mix(in srgb, var(--m2) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--m2) 40%, transparent); }
+.ach-tier { display: inline-block; font-size: 11px; font-weight: 500;
+    padding: 1px 7px; border-radius: 999px; color: color-mix(in srgb, var(--m2) 85%, var(--text, #f2eadf)); background: color-mix(in srgb, var(--m2) 14%, transparent); }
 
 /* ——— Profile grid ——— */
 .ach-summary { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 16px; }
-.ach-summary .count { font-size: 1.8rem; font-weight: 800; }
-.ach-summary .count span { font-size: .95rem; font-weight: 500; color: var(--text-secondary, #a8b3d9); }
-.ach-summary .bar { flex: 1 1 200px; height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .07); overflow: hidden; }
-.ach-summary .bar span { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #7c6df0, #a78bfa, #6ee7b7); }
+.ach-summary .count { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ach-summary .count span { font-size: 13.5px; font-weight: 400; color: var(--text-3, #6f7685); }
+.ach-summary .bar { flex: 1 1 200px; height: 6px; border-radius: 6px; background: var(--surface-3, #eceef2); overflow: hidden; }
+.ach-summary .bar span { display: block; height: 100%; border-radius: 6px; background: var(--accent, #3d5afe); }
 .ach-tiers { display: flex; gap: 8px; flex-wrap: wrap; }
-.ach-tiers .ach-tier { font-size: .66rem; }
+.ach-tiers .ach-tier { font-size: 11.5px; }
 
 .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .ach-card {
-    display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 14px;
-    background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .08);
-    transition: transform .25s, border-color .25s, background .25s;
+    display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: var(--radius-lg, 12px);
+    background: var(--surface, #fff); border: 1px solid var(--border, #e3e6eb);
+    transition: border-color .15s;
 }
-.ach-card:not(.locked):hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--m2) 50%, transparent); }
-.ach-card.locked { opacity: .82; }
+.ach-card:not(.locked):hover { border-color: var(--border-strong, #cfd4dc); }
+.ach-card.locked { background: var(--surface-2, #f3f4f7); }
 .ach-card .info { min-width: 0; flex: 1; }
-.ach-card .name { font-weight: 700; font-size: .92rem; }
-.ach-card .desc { font-size: .78rem; color: var(--text-secondary, #a8b3d9); margin: 3px 0 6px; line-height: 1.4; }
-.ach-card .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .72rem; color: var(--text-muted, #6b7aa3); }
-.ach-card .prog { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .07); margin-top: 6px; overflow: hidden; }
+.ach-card .name { font-weight: 600; font-size: 13.5px; }
+.ach-card .desc { font-size: 12.5px; color: var(--text-2, #4a5160); margin: 2px 0 6px; line-height: 1.4; }
+.ach-card .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-3, #6f7685); }
+.ach-card .prog { height: 4px; border-radius: 4px; background: var(--surface-3, #eceef2); margin-top: 6px; overflow: hidden; }
 .ach-card .prog span { display: block; height: 100%; background: var(--m2); border-radius: 4px; }
 .ach-hidden { display: none; }
 .ach-grid.expanded .ach-hidden { display: flex; animation: ach-reveal .35s ease both; }
@@ -77,23 +70,23 @@
 /* ——— Unlock animation ——— */
 .ach-unlock-layer {
     position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
-    background: rgba(6, 8, 18, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-    opacity: 0; transition: opacity .35s ease; padding: 16px;
+    background: rgba(15, 17, 20, .45);
+    opacity: 0; transition: opacity .25s ease; padding: 16px;
 }
 .ach-unlock-layer.show { opacity: 1; }
 .ach-unlock-layer[hidden] { display: none; }
 .ach-unlock-card {
-    position: relative; width: min(340px, 100%); padding: 34px 26px 24px; text-align: center; border-radius: 22px;
-    background: #11162b; border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+    position: relative; width: min(320px, 100%); padding: 28px 24px 20px; text-align: center; border-radius: var(--radius-lg, 12px);
+    background: var(--surface, #fff); color: var(--text, #15181e); border: 1px solid var(--border, #e3e6eb); box-shadow: var(--shadow-lg, 0 12px 32px rgba(16, 24, 40, .16));
     transform: translateY(14px) scale(.96); opacity: 0;
     transition: transform .45s cubic-bezier(.2, .9, .3, 1.2), opacity .35s ease;
     cursor: pointer; overflow: hidden;
 }
 .ach-unlock-layer.show .ach-unlock-card { transform: none; opacity: 1; }
-.ach-unlock-card .kicker { font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--m2); }
-.ach-unlock-card .title { font-size: 1.35rem; font-weight: 800; margin: 8px 0 4px; color: #f0f3ff; }
-.ach-unlock-card .desc { font-size: .86rem; color: #a8b3d9; line-height: 1.5; margin-top: 8px; }
-.ach-unlock-card .hint { font-size: .7rem; color: #6b7aa3; margin-top: 16px; }
+.ach-unlock-card .kicker { font-size: 12px; font-weight: 600; color: var(--text-3, #6f7685); }
+.ach-unlock-card .title { font-size: 19px; font-weight: 650; margin: 6px 0 6px; color: var(--text, #15181e); }
+.ach-unlock-card .desc { font-size: 13.5px; color: var(--text-2, #4a5160); line-height: 1.5; margin-top: 8px; }
+.ach-unlock-card .hint { font-size: 12px; color: var(--text-3, #6f7685); margin-top: 14px; }
 .ach-unlock-stage { position: relative; width: 140px; height: 140px; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; }
 
 /* A soft light ring sweeping around the badge */
@@ -131,3 +124,10 @@
     .ach-badge, .ach-frame, .ach-unlock-stage::before, .ach-unlock-stage::after, .ach-spark,
     .ach-unlock-card, .ach-unlock-layer, .ach-grid.expanded .ach-hidden { animation: none !important; transition: none !important; }
 }
+
+/* Never taller than the screen (phones held sideways) */
+.ach-unlock-card { max-height: calc(100vh - 24px); overflow-y: auto; }
+
+/* Calmer unlock: the badge pops in with a few sparks, without the light ring and halo */
+.ach-unlock-stage { width: 120px; height: 120px; }
+.ach-unlock-stage::before, .ach-unlock-stage::after { display: none; }

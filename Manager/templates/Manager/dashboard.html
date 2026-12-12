@@ -1,1597 +1,441 @@
-{% load static streak_tags %}{% load static_version %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Task Master · Dashboard</title>
+{% extends "Manager/app_base.html" %}
+{% load static streak_tags static_version %}
 
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
+{% block title %}Tasks · TaskMaster{% endblock %}
 
-    <!-- Font Awesome 6 (free) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
-    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
-    <script src="{% static_v 'Manager/js/confirm-dialog.js' %}" defer></script>
-    <script src="{% static_v 'Manager/js/overlay.js' %}"></script>
+{% block extra_head %}
     <script src="{% static_v 'Manager/js/task-timer.js' %}" defer></script>
-    <link rel="stylesheet" href="{% static_v 'Manager/css/streak.css' %}" />
-    <link rel="stylesheet" href="{% static_v 'Manager/css/achievements.css' %}" />
-    {% include "Manager/_push_head.html" %}
+{% endblock %}
 
-    <style>
-        /* ——— RESET & BASE ——— */
-        *,
-        *::before,
-        *::after {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+{% block content %}
+{% with me=request.user streak=request.user.streak date_view=request.GET.date_filter|default:"all" %}
 
-        :root {
-            --bg-primary: #0b0e1a;
-            --bg-secondary: #11162b;
-            --bg-card: rgba(255, 255, 255, 0.04);
-            --bg-glass: rgba(255, 255, 255, 0.05);
-            --border-glass: rgba(255, 255, 255, 0.08);
-            --border-active: rgba(124, 109, 240, 0.3);
-            --text-primary: #f0f3ff;
-            --text-secondary: #a8b3d9;
-            --text-muted: #6b7aa3;
-            --accent-1: #7c6df0;
-            --accent-2: #a78bfa;
-            --accent-3: #6ee7b7;
-            --accent-gradient: linear-gradient(135deg, #7c6df0, #a78bfa, #6ee7b7);
-            --shadow-glow: 0 8px 40px rgba(124, 109, 240, 0.25);
-            --radius-lg: 24px;
-            --radius-md: 16px;
-            --radius-sm: 10px;
-            --transition: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-            --sidebar-width: 72px;
-        }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            min-height: 100vh;
-            display: flex;
-            overflow: hidden;
-        }
-
-        /* ——— SCROLLBAR ——— */
-        ::-webkit-scrollbar {
-            width: 5px;
-        }
-        ::-webkit-scrollbar-track {
-            background: var(--bg-primary);
-        }
-        ::-webkit-scrollbar-thumb {
-            background: var(--accent-1);
-            border-radius: 10px;
-        }
-
-        /* ——— SIDEBAR ——— */
-        .sidebar {
-            width: var(--sidebar-width);
-            background: var(--bg-secondary);
-            border-right: 1px solid var(--border-glass);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 24px 0 20px;
-            flex-shrink: 0;
-            height: 100vh;
-            position: sticky;
-            top: 0;
-            z-index: 20;
-            overflow-y: auto;
-        }
-
-        .sidebar .logo {
-            font-size: 26px;
-            font-weight: 800;
-            background: var(--accent-gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 32px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .sidebar .logo i {
-            font-size: 30px;
-            -webkit-text-fill-color: initial;
-            color: var(--accent-2);
-        }
-
-        .sidebar nav {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            flex: 1;
-            width: 100%;
-            align-items: center;
-        }
-
-        .sidebar nav a,
-        .sidebar nav button {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 48px;
-            height: 48px;
-            border-radius: 14px;
-            color: var(--text-secondary);
-            font-size: 18px;
-            text-decoration: none;
-            transition: var(--transition);
-            position: relative;
-            background: none;
-            border: none;
-            cursor: pointer;
-            font-family: 'Inter', sans-serif;
-        }
-        .sidebar nav a:hover,
-        .sidebar nav button:hover {
-            background: rgba(124, 109, 240, 0.12);
-            color: var(--accent-2);
-            transform: translateY(-2px);
-        }
-        .sidebar nav a.active {
-            background: var(--accent-gradient);
-            color: #fff;
-            box-shadow: var(--shadow-glow);
-        }
-        .sidebar nav a .tooltip,
-        .sidebar nav button .tooltip {
-            position: absolute;
-            left: 62px;
-            background: var(--bg-card);
-            color: var(--text-primary);
-            padding: 5px 14px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 500;
-            white-space: nowrap;
-            opacity: 0;
-            pointer-events: none;
-            transition: var(--transition);
-            border: 1px solid var(--border-glass);
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
-            backdrop-filter: blur(8px);
-        }
-        .sidebar nav a:hover .tooltip,
-        .sidebar nav button:hover .tooltip {
-            opacity: 1;
-            transform: translateX(4px);
-        }
-
-        .sidebar .bottom {
-            margin-top: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            align-items: center;
-            width: 100%;
-            padding-top: 12px;
-            border-top: 1px solid var(--border-glass);
-        }
-        .sidebar .bottom a,
-        .sidebar .bottom button {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 44px;
-            height: 44px;
-            border-radius: 14px;
-            color: var(--text-secondary);
-            font-size: 17px;
-            text-decoration: none;
-            transition: var(--transition);
-            background: none;
-            border: none;
-            cursor: pointer;
-        }
-        .sidebar .bottom a:hover,
-        .sidebar .bottom button:hover {
-            background: rgba(124, 109, 240, 0.1);
-            color: var(--accent-2);
-            transform: scale(1.05);
-        }
-        .sidebar .avatar {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            background: var(--accent-gradient);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            font-size: 16px;
-            color: #0b0e1a;
-            cursor: pointer;
-            transition: var(--transition);
-            border: 2px solid transparent;
-            text-transform: uppercase;
-        }
-        .sidebar .avatar:hover {
-            border-color: var(--accent-3);
-            transform: scale(1.06);
-        }
-
-        /* ——— MAIN CONTENT ——— */
-        .main {
-            flex: 1;
-            padding: 28px 32px 32px 32px;
-            overflow-y: auto;
-            height: 100vh;
-            background: var(--bg-primary);
-            position: relative;
-        }
-
-        /* ambient glow */
-        .main::before {
-            content: '';
-            position: fixed;
-            top: -30%;
-            right: -15%;
-            width: 600px;
-            height: 600px;
-            background: radial-gradient(circle, rgba(124, 109, 240, 0.05) 0%, transparent 70%);
-            border-radius: 50%;
-            pointer-events: none;
-            z-index: 0;
-            animation: floatOrb 20s infinite alternate ease-in-out;
-        }
-        @keyframes floatOrb {
-            0% {
-                transform: translate(0, 0) scale(1);
-            }
-            100% {
-                transform: translate(-60px, 50px) scale(1.15);
-            }
-        }
-
-        /* ——— TOP BAR ——— */
-        .top-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 28px;
-            position: relative;
-            z-index: 2;
-            flex-wrap: wrap;
-            gap: 14px;
-        }
-
-        .top-bar .greeting h1 {
-            font-size: 24px;
-            font-weight: 700;
-            letter-spacing: -0.3px;
-        }
-        .top-bar .greeting h1 span {
-            background: var(--accent-gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .top-bar .greeting p {
-            color: var(--text-secondary);
-            font-size: 13px;
-            margin-top: 2px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .top-bar .greeting p i {
-            color: var(--accent-3);
-            font-size: 11px;
-        }
-
-        .top-bar .actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        /* ——— TOP BAR FILTER FORM (scoped only to filter bar) ——— */
-        .top-bar .filter-form {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            align-items: center;
-        }
-
-        .top-bar .filter-form select {
-            background: var(--bg-glass);
-            border: 1px solid var(--border-glass);
-            border-radius: 30px;
-            padding: 7px 32px 7px 14px;
-            font-size: 0.78rem;
-            font-family: 'Inter', sans-serif;
-            font-weight: 500;
-            color: var(--text-secondary);
-            cursor: pointer;
-            transition: var(--transition);
-            backdrop-filter: blur(4px);
-            appearance: none;
-            -webkit-appearance: none;
-            -moz-appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7aa3' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 12px center;
-            min-width: 110px;
-            outline: none;
-        }
-
-        .top-bar .filter-form .filter-search {
-            background: var(--bg-glass);
-            border: 1px solid var(--border-glass);
-            border-radius: 30px;
-            padding: 7px 14px;
-            font-size: 0.78rem;
-            font-family: 'Inter', sans-serif;
-            color: var(--text-primary);
-            min-width: 170px;
-            outline: none;
-            transition: var(--transition);
-        }
-        .top-bar .filter-form .filter-search::placeholder { color: var(--text-muted); }
-        .top-bar .filter-form .filter-search:focus {
-            border-color: var(--accent-1);
-            box-shadow: 0 0 0 3px rgba(124, 109, 240, 0.12);
-        }
-
-        .top-bar .filter-form select:hover {
-            border-color: var(--accent-1);
-            color: var(--text-primary);
-        }
-
-        .top-bar .filter-form select:focus {
-            border-color: var(--accent-1);
-            box-shadow: 0 0 0 3px rgba(124, 109, 240, 0.12);
-            color: var(--text-primary);
-        }
-
-        .top-bar .filter-form select option {
-            background: var(--bg-secondary);
-            color: var(--text-primary);
-            padding: 6px;
-        }
-
-        .top-bar .filter-form .btn-filter,
-        .top-bar .filter-form .btn-clear {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 7px 16px;
-            border-radius: 30px;
-            font-family: 'Inter', sans-serif;
-            font-size: 0.78rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: var(--transition);
-            text-decoration: none;
-            border: 1px solid var(--border-glass);
-            background: var(--bg-glass);
-            color: var(--text-primary);
-            backdrop-filter: blur(4px);
-        }
-
-        .top-bar .filter-form .btn-filter {
-            background: var(--accent-gradient);
-            color: #0b0e1a;
-            border-color: transparent;
-            box-shadow: var(--shadow-glow);
-        }
-
-        .top-bar .filter-form .btn-filter:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 12px 50px rgba(124, 109, 240, 0.35);
-        }
-
-        .top-bar .filter-form .btn-clear:hover {
-            transform: translateY(-2px);
-            border-color: var(--accent-1);
-            color: var(--text-primary);
-        }
-
-
-        /* ——— QUICK ACTION BUTTONS ——— */
-        .quick-actions {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 28px;
-            flex-wrap: wrap;
-            position: relative;
-            z-index: 2;
-        }
-        .quick-actions .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 24px;
-            border: none;
-            border-radius: 60px;
-            font-weight: 600;
-            font-size: 0.9rem;
-            cursor: pointer;
-            transition: var(--transition);
-            text-decoration: none;
-            background: var(--bg-glass);
-            color: var(--text-primary);
-            border: 1px solid var(--border-glass);
-            backdrop-filter: blur(4px);
-        }
-        .quick-actions .btn:hover {
-            transform: translateY(-3px);
-            border-color: var(--accent-1);
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
-        }
-        .quick-actions .btn-primary {
-            background: var(--accent-gradient);
-            color: #0b0e1a;
-            border-color: transparent;
-            box-shadow: var(--shadow-glow);
-        }
-        .quick-actions .btn-primary:hover {
-            box-shadow: 0 12px 50px rgba(124, 109, 240, 0.35);
-        }
-        .quick-actions .btn i {
-            font-size: 1rem;
-        }
-
-        /* ——— STATS ROW ——— */
-        /* ——— Daily streak card ——— */
-        .streak-stat { display: flex; align-items: center; gap: 14px; }
-        .streak-stat .streak-unit { font-size: .9rem; font-weight: 500; color: var(--text-secondary); }
-        .streak-stat.at-risk { border-color: rgba(251, 191, 36, .35); }
-        .greeting-streak { text-decoration: none; margin-left: 6px; font-size: 1rem; }
-
-        .stats-row {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 16px;
-            margin-bottom: 28px;
-            position: relative;
-            z-index: 2;
-        }
-        .stat-item {
-            background: var(--bg-glass);
-            backdrop-filter: blur(6px);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-md);
-            padding: 18px 20px;
-            transition: var(--transition);
-        }
-        .stat-item:hover {
-            transform: translateY(-4px);
-            border-color: var(--border-active);
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
-        }
-        .stat-item .stat-label {
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-        }
-        .stat-item .stat-number {
-            font-size: 28px;
-            font-weight: 700;
-            margin-top: 2px;
-            background: var(--accent-gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .stat-item .stat-sub {
-            font-size: 12px;
-            color: var(--text-secondary);
-        }
-
-        /* ——— GRID: TASKS + SIDEBAR CONTENT ——— */
-        .dashboard-grid {
-            display: grid;
-            grid-template-columns: 1fr 300px;
-            gap: 28px;
-            position: relative;
-            z-index: 2;
-        }
-
-        /* ——— TASK LIST ——— */
-        .task-section {
-            background: var(--bg-glass);
-            backdrop-filter: blur(6px);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-lg);
-            padding: 24px 24px 16px;
-        }
-        .task-section .section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 18px;
-        }
-        .task-section .section-header h3 {
-            font-size: 1.1rem;
-            font-weight: 600;
-        }
-        .task-section .section-header .count {
-            color: var(--text-muted);
-            font-size: 0.85rem;
-        }
-
-        .task-item {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            padding: 12px 14px;
-            background: rgba(255, 255, 255, 0.02);
-            border-radius: var(--radius-sm);
-            margin-bottom: 8px;
-            border: 1px solid transparent;
-            transition: var(--transition);
-        }
-        .task-item:hover {
-            border-color: var(--border-active);
-            background: rgba(255, 255, 255, 0.04);
-        }
-        .task-item .task-check {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            border: 2px solid rgba(255, 255, 255, 0.15);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.6rem;
-            color: var(--text-muted);
-            flex-shrink: 0;
-            cursor: pointer;
-            transition: var(--transition);
-        }
-        .task-item .task-check.done {
-            border-color: var(--accent-3);
-            background: rgba(110, 231, 183, 0.12);
-            color: var(--accent-3);
-        }
-        .task-item .task-info {
-            flex: 1;
-            min-width: 0;
-        }
-        .task-item .task-info .title {
-            font-size: 0.95rem;
-            font-weight: 500;
-        }
-        .task-item .task-info .title.done {
-            text-decoration: line-through;
-            color: var(--text-muted);
-        }
-        .task-item .task-info .meta {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-top: 2px;
-        }
-        .task-item .task-info .meta .tag {
-            padding: 1px 10px;
-            border-radius: 30px;
-            font-size: 0.65rem;
-            font-weight: 600;
-            background: rgba(124, 109, 240, 0.12);
-            color: var(--accent-2);
-        }
-        .task-item .task-info .meta .tag.urgent {
-            background: rgba(248, 113, 113, 0.12);
-            color: #f87171;
-        }
-        .task-item .task-info .meta .tag.done-tag {
-            background: rgba(110, 231, 183, 0.12);
-            color: var(--accent-3);
-        }
-        .task-item .task-actions {
-            display: flex;
-            gap: 4px;
-        }
-        .task-item .task-actions a,
-        .task-item .task-actions button {
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            padding: 4px 6px;
-            border-radius: 6px;
-            transition: var(--transition);
-            font-size: 0.8rem;
-            text-decoration: none;
-        }
-        .task-item .task-actions a:hover,
-        .task-item .task-actions button:hover {
-            color: var(--text-primary);
-            background: rgba(255, 255, 255, 0.04);
-        }
-
-        /* ——— Subtasks: listed under their parent, indented, with a guide line ——— */
-        .task-item.is-subtask {
-            position: relative;
-            margin-left: calc(min(var(--depth, 0), 3) * 30px);
-            padding: 9px 12px;
-            border-left: 2px solid rgba(124, 109, 240, 0.55);
-            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-            background: rgba(124, 109, 240, 0.045);
-        }
-        .task-item.is-subtask.nested::before {      /* elbow from the parent */
-            content: "";
-            position: absolute;
-            left: -18px;
-            top: -8px;
-            width: 16px;
-            height: calc(50% + 8px);
-            border-left: 2px solid rgba(124, 109, 240, 0.25);
-            border-bottom: 2px solid rgba(124, 109, 240, 0.25);
-            border-bottom-left-radius: 8px;
-        }
-        .task-item.is-subtask .task-info .title h3 { font-size: 0.92rem; font-weight: 500; }
-        .task-item.is-subtask .task-check { width: 17px; height: 17px; }
-        .task-item .task-info .meta .tag.subtask-tag { background: rgba(94, 234, 212, 0.10); color: #5eead4; }
-
-        /* ——— Stopwatch chip ——— */
-        .task-item .timer-form { display: inline; margin: 0; }
-        .task-item .task-info .meta .timer-chip {
-            border: 1px solid transparent;
-            font-family: inherit;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            transition: var(--transition);
-        }
-        .task-item .task-info .meta .timer-chip:hover:not(:disabled) { border-color: var(--accent-2); }
-        .task-item .task-info .meta .timer-chip:disabled { cursor: default; opacity: .75; }
-        .task-item .task-info .meta .timer-chip.running {
-            background: rgba(110, 231, 183, 0.14);
-            color: var(--accent-3);
-            border-color: rgba(110, 231, 183, 0.4);
-            animation: timerPulse 2s ease-in-out infinite;
-        }
-        .task-item.timing { border-color: rgba(110, 231, 183, 0.35); }
-        @keyframes timerPulse { 50% { box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.10); } }
-        @media (prefers-reduced-motion: reduce) { .timer-chip.running { animation: none; } }
-
-        /* ——— SIDEBAR CONTENT (right) ——— */
-        .sidebar-content {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        .sidebar-card {
-            background: var(--bg-glass);
-            backdrop-filter: blur(6px);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-md);
-            padding: 18px 20px;
-        }
-        .sidebar-card .card-title {
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: var(--text-secondary);
-            margin-bottom: 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .sidebar-card .card-title .badge-count {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            background: rgba(255, 255, 255, 0.04);
-            padding: 2px 10px;
-            border-radius: 30px;
-        }
-
-        .tag-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .tag-list .tag-chip {
-            padding: 4px 14px;
-            border-radius: 30px;
-            font-size: 0.75rem;
-            font-weight: 500;
-            background: rgba(124, 109, 240, 0.1);
-            color: var(--accent-2);
-            border: 1px solid rgba(124, 109, 240, 0.1);
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .tag-list .tag-chip .color-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-        }
-
-        .goal-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 0;
-            border-bottom: 1px solid var(--border-glass);
-        }
-        .goal-item:last-child {
-            border-bottom: none;
-        }
-        .goal-item .goal-title {
-            font-size: 0.9rem;
-        }
-        .goal-item .goal-progress {
-            font-size: 0.75rem;
-            color: var(--accent-3);
-            font-weight: 600;
-        }
-
-        .announcement {
-            display: flex; align-items: flex-start; gap: 10px;
-            padding: 12px 16px; margin-bottom: 14px; border-radius: var(--radius-sm);
-            font-size: 0.9rem; line-height: 1.45;
-            background: rgba(124, 109, 240, 0.10); border: 1px solid rgba(124, 109, 240, 0.35); color: var(--text-primary);
-        }
-        .announcement i { margin-top: 3px; color: var(--accent-2); }
-        .announcement[hidden] { display: none; }
-        .push-prompt-btn { background: var(--accent-gradient); color: #fff; border: none; border-radius: 8px; padding: 6px 14px; font: 600 .8rem 'Inter', sans-serif; cursor: pointer; white-space: nowrap; }
-        .push-prompt-close { background: none; border: none; color: var(--text-muted); font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 0 4px; }
-        .announcement--success { background: rgba(110, 231, 183, 0.08); border-color: rgba(110, 231, 183, 0.35); }
-        .announcement--success i { color: var(--accent-3); }
-        .announcement--warning { background: rgba(251, 191, 36, 0.08); border-color: rgba(251, 191, 36, 0.4); }
-        .announcement--warning i { color: #fbbf24; }
-
-        .recurring-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 6px 0;
-            font-size: 0.9rem;
-            border-bottom: 1px solid var(--border-glass);
-        }
-        .recurring-item:last-child {
-            border-bottom: none;
-        }
-        .recurring-item .cycle {
-            font-size: 0.7rem;
-            color: var(--text-muted);
-            background: rgba(255, 255, 255, 0.04);
-            padding: 2px 10px;
-            border-radius: 30px;
-        }
-
-        .sidebar-card .empty-state {
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            text-align: center;
-            padding: 8px 0;
-        }
-
-        /* ——— LEADERBOARD LINK ——— */
-        .leaderboard-link {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 16px;
-            border-radius: var(--radius-sm);
-            background: rgba(124, 109, 240, 0.06);
-            border: 1px solid rgba(124, 109, 240, 0.1);
-            text-decoration: none;
-            color: var(--text-primary);
-            transition: var(--transition);
-            margin-top: 4px;
-        }
-        .leaderboard-link:hover {
-            background: rgba(124, 109, 240, 0.12);
-            border-color: var(--accent-1);
-            transform: translateX(4px);
-        }
-        .leaderboard-link i {
-            color: var(--accent-2);
-            font-size: 1.2rem;
-        }
-        .leaderboard-link span {
-            font-weight: 500;
-        }
-
-        /* ——— MESSAGES ——— */
-        .messages {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 999;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-width: 380px;
-        }
-        .message {
-            padding: 12px 20px;
-            border-radius: var(--radius-sm);
-            background: var(--bg-card);
-            backdrop-filter: blur(12px);
-            border: 1px solid var(--border-glass);
-            color: var(--text-primary);
-            font-size: 0.9rem;
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-            animation: slideIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        .message.success {
-            border-left: 4px solid var(--accent-3);
-        }
-        .message.error {
-            border-left: 4px solid #f87171;
-        }
-        .message.warning {
-            border-left: 4px solid #fbbf24;
-        }
-        @keyframes slideIn {
-            0% {
-                opacity: 0;
-                transform: translateX(40px);
-            }
-            100% {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-
-        /* ——— MODAL OVERLAY ——— */
-        .modal-overlay {
-            display: {% if show_form or show_tag_form %}flex{% else %}none{% endif %};
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.7);
-            backdrop-filter: blur(6px);
-            z-index: 1000;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .modal {
-            background: var(--bg-secondary);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-lg);
-            padding: 28px 32px;
-            max-width: 540px;
-            width: 100%;
-            max-height: 90vh;
-            overflow-y: auto;
-            box-shadow: var(--shadow-glow);
-            animation: modalFade 0.3s ease;
-        }
-        @keyframes modalFade {
-            0% {
-                opacity: 0;
-                transform: scale(0.96) translateY(20px);
-            }
-            100% {
-                opacity: 1;
-                transform: scale(1) translateY(0);
-            }
-        }
-        .modal .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-        }
-        .modal .modal-header h2 {
-            font-size: 1.3rem;
-            font-weight: 600;
-        }
-        .modal .modal-header .close-btn {
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            font-size: 1.4rem;
-            cursor: pointer;
-            transition: var(--transition);
-        }
-        .modal .modal-header .close-btn:hover {
-            color: var(--text-primary);
-            transform: rotate(90deg);
-        }
-        .modal .form-group {
-            margin-bottom: 16px;
-        }
-        .modal .form-group label {
-            display: block;
-            font-size: 0.8rem;
-            font-weight: 500;
-            color: var(--text-secondary);
-            margin-bottom: 4px;
-        }
-        .modal .form-group .form-control,
-        .modal .form-group .form-select {
-            width: 100%;
-            padding: 10px 14px;
-            border-radius: var(--radius-sm);
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid var(--border-glass);
-            color: var(--text-primary);
-            font-family: 'Inter', sans-serif;
-            font-size: 0.9rem;
-            transition: var(--transition);
-        }
-        .modal .form-group .form-control:focus,
-        .modal .form-group .form-select:focus {
-            outline: none;
-            border-color: var(--accent-1);
-            box-shadow: 0 0 0 3px rgba(124, 109, 240, 0.15);
-        }
-        .modal .form-group .form-check {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: var(--text-secondary);
-            font-size: 0.9rem;
-        }
-        .modal .form-group .form-check-input {
-            width: 18px;
-            height: 18px;
-            accent-color: var(--accent-1);
-        }
-        .modal .btn-submit {
-            background: var(--accent-gradient);
-            border: none;
-            padding: 12px 28px;
-            border-radius: 60px;
-            font-weight: 600;
-            color: #0b0e1a;
-            cursor: pointer;
-            transition: var(--transition);
-            font-family: 'Inter', sans-serif;
-            font-size: 0.95rem;
-            width: 100%;
-        }
-        .modal .btn-submit:hover {
-            box-shadow: var(--shadow-glow);
-            transform: scale(1.01);
-        }
-        .modal .errorlist {
-            color: #f87171;
-            font-size: 0.8rem;
-            list-style: none;
-            padding: 0;
-            margin: 4px 0 0;
-        }
-        .modal .field-help { font-size: 0.75rem; color: var(--text-muted); margin-top: 6px; }
-        .modal .reminder-device {
-            margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm);
-            background: rgba(124, 109, 240, 0.06); border: 1px solid var(--border-glass);
-        }
-        .modal .reminder-device:empty { display: none; }
-        .modal .reminder-device .btn { padding: 6px 12px; font-size: 0.8rem; }
-
-        /* ——— RESPONSIVE ——— */
-        @media (max-width: 1024px) {
-            .dashboard-grid {
-                grid-template-columns: 1fr;
-            }
-            .sidebar-content {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 20px;
-            }
-        }
-
-        @media (max-width: 768px) {
-            .sidebar {
-                width: 60px;
-                padding: 16px 0;
-            }
-            .sidebar .logo {
-                font-size: 20px;
-            }
-            .sidebar .logo i {
-                font-size: 24px;
-            }
-            .sidebar nav a,
-            .sidebar nav button {
-                width: 40px;
-                height: 40px;
-                font-size: 15px;
-            }
-            .main {
-                padding: 16px;
-            }
-            .top-bar .greeting h1 {
-                font-size: 20px;
-            }
-            .stats-row {
-                grid-template-columns: repeat(2, 1fr);
-            }
-            .sidebar-content {
-                grid-template-columns: 1fr;
-            }
-            .quick-actions .btn {
-                padding: 10px 16px;
-                font-size: 0.8rem;
-            }
-            .modal {
-                padding: 20px;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .stats-row {
-                grid-template-columns: 1fr 1fr;
-                gap: 10px;
-            }
-            .stat-item .stat-number {
-                font-size: 22px;
-            }
-            .task-section {
-                padding: 16px;
-            }
-        }
-
-        .fade-in {
-            animation: fadeIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        @keyframes fadeIn {
-            0% {
-                opacity: 0;
-                transform: translateY(12px);
-            }
-            100% {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-    </style>
-</head>
-<body>
-
-    <!-- ====== MESSAGES ====== -->
-    {% if messages %}
-    <div class="messages">
-        {% for message in messages %}
-        <div class="message {% if message.tags %}{{ message.tags }}{% endif %}">
-            {{ message }}
-        </div>
-        {% endfor %}
+<!-- Header -->
+<header class="dash-head">
+    <div>
+        <h1>Tasks</h1>
+        <p class="sub">
+            <span>{% now "l, F j" %}</span>
+            {% if overdue_tasks %}<span class="sep">·</span><a href="?date_filter=overdue" class="warn">{{ overdue_tasks }} overdue</a>{% endif %}
+            <span class="sep">·</span>
+            <a href="{% url 'Manager:profile' %}" class="streak-mini" title="Your daily streak">{% streak_flame streak size="sm" at_risk=me.streak_at_risk %} {{ streak }} day{{ streak|pluralize }}</a>
+        </p>
     </div>
-    {% endif %}
+    <div class="actions" style="display:flex;gap:8px;">
+        <a href="?tour=start" class="btn btn-ghost" title="Take a guided tour of TaskMaster"><i class="fas fa-circle-question"></i> Tour</a>
+        <a href="?show_form=1" class="btn btn-primary" data-tour="new-task"><i class="fas fa-plus"></i> New task</a>
+    </div>
+</header>
 
-    <!-- ====== SIDEBAR ====== -->
-    <aside class="sidebar">
-        <div class="logo"><i class="fas fa-tasks"></i></div>
+<!-- Ask to turn on device reminders (shown by push.js only when this device can and isn't set up yet) -->
+<div class="notice info" data-push-prompt hidden>
+    <i class="fas fa-bell"></i>
+    <span data-push-text>Get task reminders as notifications on this device, even when TaskMaster isn't open.</span>
+    <button type="button" data-push-enable class="btn btn-sm btn-primary push-prompt-btn">Turn on</button>
+    <button type="button" data-push-dismiss class="icon-btn" aria-label="Dismiss"><i class="fas fa-xmark"></i></button>
+</div>
 
-        <nav data-tour="sidebar">
-            <a href="{% url 'Manager:dashboard' %}" class="active">
-                <i class="fas fa-th-large"></i>
-                <span class="tooltip">Dashboard</span>
-            </a>
-            <a href="?show_form=1">
-                <i class="fas fa-plus-circle"></i>
-                <span class="tooltip">New Task</span>
-            </a>
-            <a href="{% url 'Manager:goallist' %}">
-                <i class="fas fa-bullseye"></i>
-                <span class="tooltip">Goals</span>
-            </a>
-            <a href="?show_tag_form=1">
-                <i class="fas fa-tags"></i>
-                <span class="tooltip">Add Tag</span>
-            </a>
-            <a href="{% url "Manager:leader-board" %}">
-                <i class="fas fa-trophy"></i>
-                <span class="tooltip">Leaderboard</span>
-            </a>
-            {% if request.user.is_superuser %}
-            <a href="{% url 'Manager:control_panel' %}">
-                <i class="fas fa-tools"></i>
-                <span class="tooltip">Control Panel</span>
-            </a>
-            <a href="{% url 'Manager:admin_leaderboard' %}">
-                <i class="fas fa-user-shield"></i>
-                <span class="tooltip">Admin Leaderboard</span>
-            </a>
-            {% endif %}
-        </nav>
+<!-- Announcements from the admins -->
+{% for ann in announcements %}
+<div class="notice {% if ann.level == 'warning' %}warning{% elif ann.level == 'success' %}success{% else %}info{% endif %}" role="status">
+    <i class="fas {% if ann.level == 'warning' %}fa-triangle-exclamation{% elif ann.level == 'success' %}fa-circle-check{% else %}fa-bullhorn{% endif %}"></i>
+    <span>{{ ann.message }}</span>
+</div>
+{% endfor %}
 
-        <div class="bottom">
-            <form action="{% url 'Manager:logout' %}" method="post" style="display:inline;">
-                {% csrf_token %}
-                <button type="submit"><i class="fas fa-sign-out-alt"></i></button>
-            </form>
-            <a href="{% url 'Manager:profile' %}" class="avatar" title="Your profile" data-tour="avatar">
-                {{ request.user.username|slice:":2"|upper }}
-            </a>
+<!-- Stats -->
+<div class="stats-grid">
+    <div class="stat" data-tour="streak">
+        <div class="label">{% streak_flame streak size="sm" at_risk=me.streak_at_risk %} Daily streak</div>
+        <div class="value">{{ streak }} <small>day{{ streak|pluralize }}</small></div>
+        <div class="hint">
+            {% if not streak %}Complete a task to start one
+            {% elif me.streak_at_risk %}<span style="color:var(--warning);">Complete a task today to keep it</span>
+            {% else %}{{ streak|flame_stage_name }} · best {{ me.longest_streak }}{% endif %}
         </div>
-    </aside>
+    </div>
+    <div class="stat">
+        <div class="label">Open</div>
+        <div class="value">{{ pending_tasks }}</div>
+        <div class="hint">of {{ total_tasks }} task{{ total_tasks|pluralize }}</div>
+    </div>
+    <div class="stat">
+        <div class="label">Overdue</div>
+        <div class="value{% if overdue_tasks %} warn{% endif %}">{{ overdue_tasks }}</div>
+        <div class="hint">{% if overdue_tasks %}need attention{% else %}all on track{% endif %}</div>
+    </div>
+    <div class="stat">
+        <div class="label">Completed</div>
+        <div class="value">{{ completed_tasks }}</div>
+        <div class="hint">{{ me.scores }} points so far</div>
+    </div>
+</div>
 
-    <!-- ====== MAIN ====== -->
-    <main class="main">
+<div class="layout-2">
 
-        <!-- Top Bar -->
-        <div class="top-bar fade-in">
-            <div class="greeting">
-                <h1>Welcome back, <span>{{ request.user.username }}</span> 👋
-                    <a href="{% url 'Manager:profile' %}" class="greeting-streak" title="Your daily streak">{% streak_flame request.user.streak size="sm" at_risk=request.user.streak_at_risk show_number=True %}</a></h1>
-                <p><i class="fas fa-circle"></i> {{ overdue_tasks }} task{{ overdue_tasks|pluralize }} overdue</p>
+    <!-- ====== Task list ====== -->
+    <section class="card flush" data-tour="tasks">
+        <form method="get" action="{% url 'Manager:dashboard' %}" class="list-filters" data-tour="filters">
+            <nav class="quick-views" aria-label="Show tasks due">
+                <a href="{% url 'Manager:dashboard' %}" class="{% if date_view == 'all' %}on{% endif %}">All</a>
+                <a href="?date_filter=today" class="{% if date_view == 'today' %}on{% endif %}">Today</a>
+                <a href="?date_filter=tomorrow" class="{% if date_view == 'tomorrow' %}on{% endif %}">Tomorrow</a>
+                <a href="?date_filter=this+week" class="{% if date_view == 'this week' %}on{% endif %}">This week</a>
+                <a href="?date_filter=overdue" class="{% if date_view == 'overdue' %}on{% endif %}">Overdue</a>
+            </nav>
+            <div class="toolbar">
+                <div class="search">
+                    <i class="fas fa-magnifying-glass"></i>
+                    {{ form.q }}
+                </div>
+                {{ form.sort }}
+                <button type="button" class="btn toggle-filters{% if request.GET.priority_filter or request.GET.tag_filter or request.GET.reminder_filter or request.GET.status_filter %} on{% endif %}"
+                        aria-controls="filterPanel" aria-expanded="false" data-filter-toggle>
+                    <i class="fas fa-sliders"></i> Filters
+                </button>
             </div>
-        <div class="actions">
-                <!-- Filter form (GET) -->
-            <form method="get" action="{% url 'Manager:dashboard' %}" class="filter-form" data-tour="filters">
-                {{ form.q }}
+            <div class="filter-panel" id="filterPanel" {% if not request.GET.priority_filter and not request.GET.tag_filter and not request.GET.reminder_filter and not request.GET.status_filter %}hidden{% endif %}>
                 {{ form.date_filter }}
                 {{ form.priority_filter }}
                 {{ form.tag_filter }}
                 {{ form.reminder_filter }}
                 {{ form.status_filter }}
-                {{ form.sort }}
-                <button type="submit" class="btn-filter">
-                    <i class="fas fa-filter"></i> Filter
-                </button>
-                <a href="{% url 'Manager:dashboard' %}" class="btn-clear">
-                    <i class="fas fa-times"></i> Clear
-                </a>
-            </form>
-        </div>
-        </div>
-
-        <!-- Ask to turn on device reminders (shown by push.js only when this device can and isn't set up yet) -->
-        <div class="announcement announcement--info fade-in" data-push-prompt hidden>
-            <i class="fas fa-bell"></i>
-            <span data-push-text style="flex:1;">Get your task reminders as notifications on this device, even when TaskMaster isn't open.</span>
-            <button type="button" data-push-enable class="push-prompt-btn">Turn on</button>
-            <button type="button" data-push-dismiss class="push-prompt-close" aria-label="Dismiss">&times;</button>
-        </div>
-
-        <!-- Announcements from the admins -->
-        {% for ann in announcements %}
-        <div class="announcement announcement--{{ ann.level }} fade-in" role="status">
-            <i class="fas {% if ann.level == 'warning' %}fa-exclamation-triangle{% elif ann.level == 'success' %}fa-check-circle{% else %}fa-bullhorn{% endif %}"></i>
-            <span>{{ ann.message }}</span>
-        </div>
-        {% endfor %}
-
-        <!-- Quick Actions -->
-        <div class="quick-actions fade-in">
-            <a href="?show_form=1" class="btn btn-primary" data-tour="new-task">
-                <i class="fas fa-plus"></i> New Task
-            </a>
-            <a href="{% url 'Manager:goallist' %}" class="btn">
-                <i class="fas fa-bullseye"></i> Goals
-            </a>
-            <a href="?show_tag_form=1" class="btn">
-                <i class="fas fa-tags"></i> Add Tag
-            </a>
-            <a href="?tour=start" class="btn" title="Take a guided tour of TaskMaster">
-                <i class="fas fa-route"></i> Tour
-            </a>
-            <a href="{% url "Manager:leader-board" %}" class="btn" style="margin-left:auto;">
-                <i class="fas fa-trophy"></i> Leaderboard
-            </a>
-            {% if request.user.is_superuser %}
-            <a href="{% url 'Manager:control_panel' %}" class="btn" style="border-color:rgba(251,191,36,0.35);color:#fbbf24;">
-                <i class="fas fa-tools"></i> Control Panel
-            </a>
-            <a href="{% url 'Manager:admin_leaderboard' %}" class="btn" style="border-color:rgba(251,191,36,0.35);color:#fbbf24;">
-                <i class="fas fa-user-shield"></i> Admin Leaderboard
-            </a>
-            {% endif %}
-        </div>
-
-        <!-- Stats Row -->
-        <div class="stats-row fade-in">
-            {% with streak=request.user.streak %}
-            <div data-tour="streak" class="stat-item streak-stat{% if request.user.streak_at_risk %} at-risk{% endif %}">
-                <div class="streak-stat-flame">{% streak_flame streak size="md" at_risk=request.user.streak_at_risk %}</div>
-                <div>
-                    <div class="stat-label">Daily Streak</div>
-                    <div class="stat-number">{{ streak }} <span class="streak-unit">day{{ streak|pluralize }}</span></div>
-                    <div class="stat-sub">
-                        {% if not streak %}Complete a task to light it
-                        {% elif request.user.streak_at_risk %}<span style="color:#fbbf24;">Complete a task today to keep it!</span>
-                        {% else %}{{ streak|flame_stage_name }} · best {{ request.user.longest_streak }}{% endif %}
-                    </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">Apply</button>
+                    <a href="{% url 'Manager:dashboard' %}" class="btn btn-ghost">Clear</a>
                 </div>
             </div>
-            {% endwith %}
-            <div class="stat-item">
-                <div class="stat-label">Total Tasks</div>
-                <div class="stat-number">{{ total_tasks }}</div>
-                <div class="stat-sub">{{ completed_tasks }} completed</div>
-            </div>
-            <div class="stat-item">
-                <div class="stat-label">Pending</div>
-                <div class="stat-number">{{ pending_tasks }}</div>
-                <div class="stat-sub">due soon</div>
-            </div>
-            <div class="stat-item">
-                <div class="stat-label">Overdue</div>
-                <div class="stat-number">{{ overdue_tasks }}</div>
-                <div class="stat-sub">need attention</div>
-            </div>
-            <div class="stat-item">
-                <div class="stat-label">Tags</div>
-                <div class="stat-number">{{ tags|length }}</div>
-                <div class="stat-sub">used in tasks</div>
-            </div>
-        </div>
+        </form>
 
-        <!-- Dashboard Grid -->
-        <div class="dashboard-grid fade-in">
-
-            <!-- TASK LIST -->
-            <section class="task-section" data-tour="tasks">
-                <div class="section-header">
-                    <h3><i class="fas fa-list-check" style="color:var(--accent-2);margin-right:8px;"></i>Your Tasks</h3>
-                    <span class="count">{{ tasks|length }} task{{ tasks|length|pluralize }}{% if filtering %} found{% endif %}</span>
-                </div>
-
-                {% if tasks %}
-                    {% for task in tasks %}
-                    <div class="task-item{% if task.parent_task_id %} is-subtask{% if task.depth %} nested{% endif %}{% endif %}{% if task.timer_running %} timing{% endif %}" style="--depth: {{ task.depth|default:0 }};">
-                        <!-- Checkbox / completion toggle -->
-                        <form method="post" action="{% url 'Manager:complete_task' task.pk %}" style="display:inline;">
-                            {% csrf_token %}
-                            <button type="submit" class="task-check {% if task.finished %}done{% endif %}" style="background:none;border:none;cursor:pointer;">
-                                {% if task.finished %}<i class="fas fa-check"></i>{% else %}<i class="fas fa-check"></i>{% endif %}
-                            </button>
-                        </form>
-                        <div class="task-info">
-                            <a href="{% url "Manager:task_detail" task.id %}" style="text-decoration: none; color: #a78bfa">
-                            <div class="title {% if task.finished %}done{% endif %}" style="padding-bottom: 5px;"><h3>{{ task.title }}</h3></div>
-                            </a>
-                            <div class="meta">
-                                <span>Due: {{ task.due_date|date:"D, M d, Y · g:i A" }}</span>
-                                {% if task.finished %}
-                                    <span class="tag done-tag">Done</span>
-                                {% elif task.due_date < now %}
-                                    <span class="tag urgent">Overdue</span>
-                                {% else %}
-                                    <span class="tag">Pending</span>
-                                {% endif %}
-                                {% if task.recurring_series %}
-                                    <span class="tag" title="Recurring task"><i class="fas fa-rotate"></i> {{ task.recurring_series.get_repeat_cycle_display }}</span>
-                                {% endif %}
-                                {% if task.parent_task %}
-                                    {% if task.depth %}
-                                    <span class="tag subtask-tag" title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-level-up-alt fa-rotate-90"></i> Subtask</span>
-                                    {% else %}
-                                    <span class="tag subtask-tag" title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-level-up-alt fa-rotate-90"></i> Subtask of {{ task.parent_task.title|truncatechars:24 }}</span>
-                                    {% endif %}
-                                {% endif %}
-                                {% if task.sub_total %}
-                                    <span class="tag" title="Subtasks done"><i class="fas fa-sitemap"></i> {{ task.sub_done }}/{{ task.sub_total }} subtask{{ task.sub_total|pluralize }}</span>
-                                {% endif %}
-                                {% if task.estimated_minutes or task.spent_minutes or task.timer_running %}
-                                    {# The clock: click to start the stopwatch, click again to stop it and add the time #}
-                                    <form method="post" action="{% url 'Manager:task_timer' task.pk %}" class="timer-form">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                        <button type="submit" class="tag timer-chip{% if task.timer_running %} running{% endif %}"
-                                                {% if task.finished and not task.timer_running %}disabled{% endif %}
-                                                data-started="{% if task.timer_started_at %}{{ task.timer_started_at|date:'c' }}{% endif %}"
-                                                data-spent="{{ task.spent_minutes }}" data-estimate="{{ task.estimated_minutes|default:'' }}"
-                                                title="{% if task.timer_running %}Stopwatch running. Click to stop and save the time{% elif task.finished %}Time spent / estimated time{% else %}Click to start the stopwatch{% endif %}">
-                                            <i class="{% if task.timer_running %}fas fa-stop-circle{% else %}far fa-hourglass{% endif %}"></i>
-                                            <span class="timer-text">{{ task.spent_display }}{% if task.estimated_minutes %} / {{ task.estimated_display }}{% endif %}</span>
-                                        </button>
-                                    </form>
-                                {% endif %}
-                                {% for tag in task.tags.all %}
-                                    <span class="tag" style="background:{{ tag.color }}20;color:{{ tag.color }};">#{{ tag.name }}</span>
-                                {% endfor %}
-                            </div>
-                        </div>
-                        <div class="task-actions">
-                            {% if not task.finished and not task.estimated_minutes and not task.spent_minutes and not task.timer_running %}
-                            <form method="post" action="{% url 'Manager:task_timer' task.pk %}" style="display:inline;">
-                                {% csrf_token %}
-                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                <button type="submit" title="Start the stopwatch"><i class="fas fa-stopwatch"></i></button>
-                            </form>
-                            {% endif %}
-                            <a href="?edit={{ task.pk }}" title="Edit"><i class="fas fa-pen"></i></a>
-                            <form method="post" action="{% url 'Manager:task_delete' task.pk %}" style="display:inline;" data-confirm-title="Delete this task?" data-confirm-item="{{ task.title }}" data-confirm="{% if task.sub_total %}Its subtasks are kept as normal tasks. {% endif %}{% if task.recurring_series_id %}The repeat schedule is kept, so it still comes back on its next day. {% endif %}This can't be undone.">
-                                {% csrf_token %}
-                                <button type="submit"><i class="fas fa-trash-alt"></i></button>
-                            </form>
-                            {% if task.recurring_series_id %}
-                                <a href="{% url 'Manager:recurring_edit' task.recurring_series_id %}" title="Edit repeat schedule" style="color:var(--accent-2);"><i class="fas fa-rotate"></i></a>
-                            {% elif not task.finished %}
-                                <a href="{% url 'Manager:recurring_create' task.pk %}" title="Make recurring"><i class="fas fa-rotate"></i></a>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% endfor %}
-                {% else %}
-                    <div class="empty-state" style="padding:30px 0;text-align:center;color:var(--text-muted);">
-                        {% if filtering %}
-                        <i class="fas fa-search" style="font-size:2rem;display:block;margin-bottom:10px;"></i>
-                        No tasks match your search or filters. <a href="{% url 'Manager:dashboard' %}" style="color:var(--accent-2);">Show all tasks</a>
-                        {% else %}
-                        <i class="fas fa-inbox" style="font-size:2rem;display:block;margin-bottom:10px;"></i>
-                        No tasks yet. Click <strong>Add Task</strong> to get started!
-                        {% endif %}
-                    </div>
-                {% endif %}
-
-                <div style="text-align:center;margin-top:12px;">
-                    <a href="?show_form=1" style="background:none;border:none;color:var(--accent-2);cursor:pointer;font-weight:500;font-size:0.9rem;text-decoration:none;">
-                        <i class="fas fa-plus"></i> Add Task
-                    </a>
-                </div>
-            </section>
-
-            <!-- RIGHT SIDEBAR CONTENT -->
-            <aside class="sidebar-content">
-
-                <!-- Tags -->
-                <div class="sidebar-card">
-                    <div class="card-title">
-                        <span><i class="fas fa-tags" style="color:var(--accent-2);margin-right:6px;"></i>Tags</span>
-                        <span class="badge-count">{{ tags|length }}</span>
-                    </div>
-                    <div class="tag-list">
-                        {% for tag in tags %}
-                        <span class="tag-chip">
-                            <span class="color-dot" style="background:{{ tag.color }};"></span>
-                            {{ tag.name }}
-                            <form method="post" action="{% url 'Manager:tag_delete' tag.pk %}"
-                                style="display:inline;margin:0;padding:0;"
-                                data-confirm-title="Delete this tag?" data-confirm-item="#{{ tag.name }}" data-confirm="The tag is removed from all your tasks and goals. The tasks themselves are kept.">
-                                {% csrf_token %}
-                                <button type="submit" title="Delete tag"
-                                        style="background:none;border:none;padding:0 0 0 4px;margin:0;cursor:pointer;color:inherit;font-size:0.7rem;line-height:1;opacity:0.6;"
-                                        onmouseover="this.style.opacity='1';"
-                                        onmouseout="this.style.opacity='0.6';">
-                                    <i class="fas fa-times"></i>
-                                </button>
-                            </form>
-                        </span>
-                        {% empty %}
-                        <span class="empty-state">No tags yet.</span>
-                        {% endfor %}
-                    </div>
-                    <div style="margin-top:10px;">
-                        <a href="?show_tag_form=1" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.8rem;text-decoration:none;">
-                            <i class="fas fa-plus"></i> Add Tag
-                        </a>
-                    </div>
-                </div>
-                <!-- Goals (sample from context – you may need to pass goals) -->
-                <div class="sidebar-card">
-                    <div class="card-title">
-                        <span><i class="fas fa-bullseye" style="color:var(--accent-3);margin-right:6px;"></i>Goals</span>
-                        <span class="badge-count">{% if goals %}{{ goals|length }}{% else %}0{% endif %}</span>
-                    </div>
-                    {% if goals %}
-                        {% for goal in goals|slice:":5" %}
-                        <div class="goal-item">
-                            <span class="goal-title">{{ goal.title }}</span>
-                            <span class="goal-progress">{{ goal.progress_percentage }}%</span>
-                        </div>
-                        {% endfor %}
-                    {% else %}
-                        <div class="empty-state">No goals set.</div>
-                    {% endif %}
-                    <div style="margin-top:8px;">
-                        <a href="{% url 'Manager:goal_create' %}" style="background:none;border:none;color:var(--accent-2);cursor:pointer;font-size:0.8rem;text-decoration:none;">
-                            <i class="fas fa-plus"></i> Add Goal
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Recurring Tasks (sample) -->
-                <div class="sidebar-card" data-tour="recurring">
-                    <div class="card-title">
-                        <span><i class="fas fa-rotate" style="color:var(--accent-2);margin-right:6px;"></i>Recurring</span>
-                        <span class="badge-count">{{ recurring_tasks|length }}</span>
-                    </div>
-                    {% if recurring_tasks %}
-                        {% for rec in recurring_tasks %}
-                        <div class="recurring-item">
-                            <span>
-                                <a href="{% url 'Manager:recurring_edit' rec.pk %}" title="Edit repeat schedule" style="color:inherit;text-decoration:none;">{{ rec.title }}</a>
-                                <br>
-                                <small style="color:var(--text-muted);font-size:.7rem;">
-                                    {% if not rec.is_active %}Paused
-                                    {% elif rec.next_occurrence %}Next: {{ rec.next_occurrence|date:"M d, Y" }}
-                                    {% else %}Ended{% endif %}
-                                </small>
-                            </span>
-                            <span style="display:flex;align-items:center;gap:6px;">
-                                <span class="cycle">{% if rec.custom_repeat_cycle > 1 %}Every {{ rec.custom_repeat_cycle }} · {% endif %}{{ rec.get_repeat_cycle_display }}</span>
-                                <form method="post" action="{% url 'Manager:recurring_delete' rec.pk %}" style="display:inline;margin:0;"
-                                      data-confirm-title="Stop repeating?" data-confirm-item="{{ rec.title }}" data-confirm-ok="Stop repeating" data-confirm="The task won't come back any more. Tasks already on your list are kept.">
-                                    {% csrf_token %}
-                                    <button type="submit" title="Delete repeat schedule" style="background:none;border:none;padding:0;cursor:pointer;color:var(--text-muted);font-size:.75rem;">
-                                        <i class="fas fa-times"></i>
-                                    </button>
-                                </form>
-                            </span>
-                        </div>
-                        {% endfor %}
-                    {% else %}
-                        <div class="empty-state">No recurring tasks.</div>
-                    {% endif %}
-                    <div style="margin-top:8px;color:var(--text-muted);font-size:0.75rem;">
-                        <i class="fas fa-circle-info"></i> Click the <i class="fas fa-rotate"></i> icon on a task to make it recurring.
-                        Finished copies can be deleted; the schedule keeps bringing the task back on its day.
-                    </div>
-                </div>
-
-                <!-- Leaderboard Link -->
-                <a href="{% url "Manager:leader-board" %}" class="leaderboard-link">
-                    <i class="fas fa-trophy"></i>
-                    <span>View Leaderboard</span>
-                    <i class="fas fa-arrow-right" style="margin-left:auto;font-size:0.8rem;color:var(--text-muted);"></i>
-                </a>
-
-                <!-- Logout (duplicate for quick access) -->
-                <form action="{% url 'Manager:logout' %}" method="post" style="display:flex;width:100%;">
+        {% if tasks %}
+        <ul class="task-list">
+            {% for task in tasks %}
+            <li class="task-row p{{ task.priority }}{% if task.finished %} done{% endif %}{% if task.parent_task_id %} is-subtask{% endif %}{% if task.timer_running %} timing{% endif %}" style="--depth: {{ task.depth|default:0 }};">
+                <form method="post" action="{% url 'Manager:complete_task' task.pk %}" class="check-form">
                     {% csrf_token %}
-                    <button type="submit" style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:var(--radius-sm);background:rgba(248,113,113,0.04);border:1px solid rgba(248,113,113,0.08);color:var(--text-secondary);cursor:pointer;transition:var(--transition);font-family:'Inter',sans-serif;font-size:0.9rem;width:100%;">
-                        <i class="fas fa-sign-out-alt" style="color:#f87171;"></i>
-                        <span>Logout</span>
-                    </button>
+                    <button type="submit" class="check{% if task.finished %} done{% endif %}"
+                            title="{% if task.finished %}Completed{% else %}Mark as done{% endif %}"
+                            aria-label="{% if task.finished %}Completed{% else %}Mark {{ task.title }} as done{% endif %}"><i class="fas fa-check"></i></button>
                 </form>
 
-            </aside>
+                <div class="task-main">
+                    <a href="{% url 'Manager:task_detail' task.id %}" class="task-title">{{ task.title }}</a>
+                    <div class="task-meta">
+                        {% if task.finished %}
+                            <span><i class="far fa-calendar"></i> {{ task.due_date|date:"D, M j · g:i A" }}</span>
+                        {% elif task.due_date < now %}
+                            <span class="overdue" title="Overdue"><i class="far fa-calendar"></i> Overdue · {{ task.due_date|date:"D, M j · g:i A" }}</span>
+                        {% else %}
+                            <span><i class="far fa-calendar"></i> {{ task.due_date|date:"D, M j · g:i A" }}</span>
+                        {% endif %}
 
+                        {% if task.priority == "5" or task.priority == "4" or task.priority == "2" %}
+                            <span class="flag-{{ task.priority }}" title="{{ task.get_priority_display }}"><i class="fas fa-flag"></i>
+                                {% if task.priority == "5" %}Top priority{% elif task.priority == "4" %}Important{% else %}Urgent{% endif %}</span>
+                        {% endif %}
+
+                        {% if task.parent_task %}
+                            {% if task.depth %}
+                            <span title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-turn-up fa-rotate-90"></i> Subtask</span>
+                            {% else %}
+                            <span title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-turn-up fa-rotate-90"></i> Subtask of {{ task.parent_task.title|truncatechars:24 }}</span>
+                            {% endif %}
+                        {% endif %}
+
+                        {% if task.sub_total %}
+                            <span title="Subtasks done"><i class="fas fa-list-ul"></i> {{ task.sub_done }}/{{ task.sub_total }}</span>
+                        {% endif %}
+
+                        {% if task.recurring_series %}
+                            <span title="Repeats {{ task.recurring_series.get_repeat_cycle_display|lower }}"><i class="fas fa-rotate"></i> {{ task.recurring_series.get_repeat_cycle_display }}</span>
+                        {% endif %}
+
+                        {% if task.reminder_at and not task.finished %}
+                            <span title="Reminder: {{ task.reminder_description }}"><i class="far fa-bell"></i></span>
+                        {% endif %}
+
+                        {% if task.estimated_minutes or task.spent_minutes or task.timer_running %}
+                            {# Click to start the stopwatch, click again to stop it and add the time #}
+                            <form method="post" action="{% url 'Manager:task_timer' task.pk %}" class="timer-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" class="timer-chip{% if task.timer_running %} running{% endif %}"
+                                        {% if task.finished and not task.timer_running %}disabled{% endif %}
+                                        data-started="{% if task.timer_started_at %}{{ task.timer_started_at|date:'c' }}{% endif %}"
+                                        data-spent="{{ task.spent_minutes }}" data-estimate="{{ task.estimated_minutes|default:'' }}"
+                                        title="{% if task.timer_running %}Stopwatch running. Click to stop and save the time{% elif task.finished %}Time spent / estimated time{% else %}Click to start the stopwatch{% endif %}">
+                                    <i class="{% if task.timer_running %}fas fa-stop{% else %}far fa-clock{% endif %}"></i>
+                                    <span class="timer-text">{{ task.spent_display }}{% if task.estimated_minutes %} / {{ task.estimated_display }}{% endif %}</span>
+                                </button>
+                            </form>
+                        {% endif %}
+
+                        {% for tag in task.tags.all %}
+                            <span class="chip"><span class="dot" style="background:{{ tag.color }};"></span>{{ tag.name }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="task-actions">
+                    {% if not task.finished and not task.estimated_minutes and not task.spent_minutes and not task.timer_running %}
+                    <form method="post" action="{% url 'Manager:task_timer' task.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="icon-btn" title="Start the stopwatch" aria-label="Start the stopwatch"><i class="fas fa-stopwatch"></i></button>
+                    </form>
+                    {% endif %}
+                    {% if task.recurring_series_id %}
+                        <a href="{% url 'Manager:recurring_edit' task.recurring_series_id %}" class="icon-btn on" title="Edit repeat schedule"><i class="fas fa-rotate"></i></a>
+                    {% elif not task.finished %}
+                        <a href="{% url 'Manager:recurring_create' task.pk %}" class="icon-btn" title="Make recurring"><i class="fas fa-rotate"></i></a>
+                    {% endif %}
+                    <a href="?edit={{ task.pk }}" class="icon-btn" title="Edit"><i class="fas fa-pen"></i></a>
+                    <form method="post" action="{% url 'Manager:task_delete' task.pk %}" data-confirm-title="Delete this task?" data-confirm-item="{{ task.title }}" data-confirm="{% if task.sub_total %}Its subtasks are kept as normal tasks. {% endif %}{% if task.recurring_series_id %}The repeat schedule is kept, so it still comes back on its next day. {% endif %}This can't be undone.">
+                        {% csrf_token %}
+                        <button type="submit" class="icon-btn danger" title="Delete" aria-label="Delete"><i class="fas fa-trash-can"></i></button>
+                    </form>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="empty-state">
+            {% if filtering %}
+                <i class="fas fa-magnifying-glass"></i>
+                <strong>Nothing found</strong>
+                <p>No tasks match your search or filters.</p>
+                <a href="{% url 'Manager:dashboard' %}" class="btn">Show all tasks</a>
+            {% else %}
+                <i class="far fa-circle-check"></i>
+                <strong>No tasks yet</strong>
+                <p>Add your first task to get started.</p>
+                <a href="?show_form=1" class="btn btn-primary"><i class="fas fa-plus"></i> New task</a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if tasks %}
+        <div class="list-foot">
+            <a href="?show_form=1" class="add-row"><i class="fas fa-plus"></i> Add task</a>
+            <span class="muted" style="float:right;font-size:12.5px;">{{ tasks|length }} task{{ tasks|length|pluralize }}{% if filtering %} found{% endif %}</span>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- ====== Side column ====== -->
+    <aside class="stack">
+        <!-- Goals -->
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Goals</h2>
+                <a href="{% url 'Manager:goallist' %}">View all</a>
+            </div>
+            <div class="panel-body">
+                {% for goal in goals|slice:":5" %}
+                <a href="{% url 'Manager:goal_update' goal.pk %}" class="goal-mini" style="text-decoration:none;">
+                    <span class="title">{{ goal.title }}</span>
+                    <span class="pct">{{ goal.progress_percentage }}%</span>
+                    <span class="progress{% if goal.progress_percentage >= 100 %} ok{% endif %}"><span style="width:{{ goal.progress_percentage }}%;"></span></span>
+                </a>
+                {% empty %}
+                <p class="note" style="margin-top:0;">No goals yet. <a href="{% url 'Manager:goal_create' %}">Add one</a></p>
+                {% endfor %}
+            </div>
         </div>
 
-    </main>
-
-    <!-- ====== MODALS ====== -->
-
-    <!-- Task Form Modal (Create / Edit) -->
-    {% if show_form %}
-    <script>window.TMOverlay && TMOverlay.hold('task-form');</script>
-    <div class="modal-overlay" style="display:flex;">
-        <div class="modal">
-            <div class="modal-header">
-                <h2>{% if edit_task %}Edit Task{% else %}Create New Task{% endif %}</h2>
-                <a href="{% url 'Manager:dashboard' %}" class="close-btn">&times;</a>
+        <!-- Recurring -->
+        <div class="panel" data-tour="recurring">
+            <div class="panel-head">
+                <h2>Repeating</h2>
+                <span class="muted" style="font-size:12.5px;">{{ recurring_tasks|length }}</span>
             </div>
-            <form method="post" action="{% url 'Manager:dashboard' %}">
-                {% csrf_token %}
-                <input type="hidden" name="task_id" value="{% if edit_task %}{{ edit_task.pk }}{% endif %}">
-
-                {% if task_form.non_field_errors %}
-                    <ul class="errorlist">{% for error in task_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+            <div class="panel-body">
+                {% if recurring_tasks %}
+                <ul class="rows">
+                    {% for rec in recurring_tasks %}
+                    <li>
+                        <div class="grow">
+                            <a href="{% url 'Manager:recurring_edit' rec.pk %}" class="title" style="display:block;color:var(--text);" title="Edit repeat schedule">{{ rec.title }}</a>
+                            <div class="meta">
+                                {% if rec.custom_repeat_cycle > 1 %}Every {{ rec.custom_repeat_cycle }} · {% endif %}{{ rec.get_repeat_cycle_display }}
+                                · {% if not rec.is_active %}Paused{% elif rec.next_occurrence %}next {{ rec.next_occurrence|date:"M j" }}{% else %}Ended{% endif %}
+                            </div>
+                        </div>
+                        <form method="post" action="{% url 'Manager:recurring_delete' rec.pk %}" style="display:inline-flex;"
+                              data-confirm-title="Stop repeating?" data-confirm-item="{{ rec.title }}" data-confirm-ok="Stop repeating" data-confirm="The task won't come back any more. Tasks already on your list are kept.">
+                            {% csrf_token %}
+                            <button type="submit" class="icon-btn danger" title="Delete repeat schedule" aria-label="Delete repeat schedule"><i class="fas fa-xmark"></i></button>
+                        </form>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="note" style="margin-top:0;">Use <i class="fas fa-rotate"></i> on a task to make it repeat on a schedule.</p>
                 {% endif %}
-
-                {% for field in task_form %}
-                    <div class="form-group field-{{ field.name }}">
-                        {{ field.label_tag }}
-                        {{ field }}
-                        {% if field.name == "reminder" %}
-                            <div class="field-help">{{ field.help_text }}</div>
-                            <div class="reminder-device" data-push-widget data-compact></div>
-                        {% endif %}
-                        {% if field.errors %}
-                            <ul class="errorlist">
-                                {% for error in field.errors %}
-                                    <li>{{ error }}</li>
-                                {% endfor %}
-                            </ul>
-                        {% endif %}
-                    </div>
-                {% endfor %}
-
-                <button type="submit" class="btn-submit">
-                    {% if edit_task %}Update Task{% else %}Create Task{% endif %}
-                </button>
-            </form>
-        </div>
-    </div>
-    {% endif %}
-
-    <!-- Tag Form Modal -->
-    {% if show_tag_form %}
-    <script>window.TMOverlay && TMOverlay.hold('tag-form');</script>
-    <div class="modal-overlay" style="display:flex;">
-        <div class="modal">
-            <div class="modal-header">
-                <h2>Add New Tag</h2>
-                <a href="{% url 'Manager:dashboard' %}" class="close-btn">&times;</a>
             </div>
-            <form method="post" action="{% url 'Manager:add_tag' %}">
-                {% csrf_token %}
-                {% for field in tag_form %}
-                    <div class="form-group">
-                        {{ field.label_tag }}
-                        {{ field }}
-                        {% if field.errors %}
-                            <ul class="errorlist">
-                                {% for error in field.errors %}
-                                    <li>{{ error }}</li>
-                                {% endfor %}
-                            </ul>
-                        {% endif %}
-                    </div>
-                {% endfor %}
-                <button type="submit" class="btn-submit">Add Tag</button>
-            </form>
         </div>
+
+        <!-- Tags -->
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Tags</h2>
+                <a href="?show_tag_form=1">Add tag</a>
+            </div>
+            <div class="panel-body">
+                {% if tags %}
+                <div class="tag-cloud">
+                    {% for tag in tags %}
+                    <span class="tag-pill">
+                        <span class="dot" style="background:{{ tag.color }};"></span>
+                        <a href="?tag_filter={{ tag.pk }}" style="color:inherit;">{{ tag.name }}</a>
+                        <form method="post" action="{% url 'Manager:tag_delete' tag.pk %}"
+                              data-confirm-title="Delete this tag?" data-confirm-item="#{{ tag.name }}" data-confirm="The tag is removed from all your tasks and goals. The tasks themselves are kept.">
+                            {% csrf_token %}
+                            <button type="submit" title="Delete tag" aria-label="Delete tag {{ tag.name }}"><i class="fas fa-xmark"></i></button>
+                        </form>
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="note" style="margin-top:0;">Tags group related tasks, like Work or Home.</p>
+                {% endif %}
+            </div>
+        </div>
+    </aside>
+</div>
+
+<!-- ====== Task form (create / edit) ====== -->
+{% if show_form %}
+<script>window.TMOverlay && TMOverlay.hold('task-form');</script>
+<div class="modal-overlay" data-close-url="{% url 'Manager:dashboard' %}">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="taskFormTitle">
+        <div class="modal-header">
+            <h2 id="taskFormTitle">{% if edit_task %}Edit task{% else %}New task{% endif %}</h2>
+            <a href="{% url 'Manager:dashboard' %}" class="icon-btn" aria-label="Close"><i class="fas fa-xmark"></i></a>
+        </div>
+        <form method="post" action="{% url 'Manager:dashboard' %}" class="task-form">
+            {% csrf_token %}
+            <input type="hidden" name="task_id" value="{% if edit_task %}{{ edit_task.pk }}{% endif %}">
+            <div class="modal-body">
+                {% if task_form.non_field_errors %}
+                    <ul class="errorlist nonfield">{% for error in task_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                {% endif %}
+                <div class="form-grid">
+                    {% include "Manager/_field.html" with field=task_form.title full=1 %}
+                    {% include "Manager/_field.html" with field=task_form.description full=1 %}
+                    {% include "Manager/_field.html" with field=task_form.due_date %}
+                    {% include "Manager/_field.html" with field=task_form.priority %}
+                    {% with field=task_form.reminder %}
+                    <div class="form-group field-reminder full">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        <div class="field-help">{{ field.help_text }}</div>
+                        <div class="reminder-device" data-push-widget data-compact></div>
+                        {% if field.errors %}<ul class="errorlist">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
+                    {% endwith %}
+                    {% include "Manager/_field.html" with field=task_form.reminder_date full=1 %}
+                    {% include "Manager/_field.html" with field=task_form.tags full=1 help="Hold Ctrl (⌘ on a Mac) to pick more than one." %}
+                    {% include "Manager/_field.html" with field=task_form.start_date %}
+                    {% include "Manager/_field.html" with field=task_form.estimated_minutes %}
+                    {% include "Manager/_field.html" with field=task_form.parent_task full=1 %}
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'Manager:dashboard' %}" class="btn">Cancel</a>
+                <button type="submit" class="btn btn-primary">{% if edit_task %}Save changes{% else %}Create task{% endif %}</button>
+            </div>
+        </form>
     </div>
-    {% endif %}
+</div>
+{% endif %}
 
-    <!-- ====== JAVASCRIPT ====== -->
-    <script>
-        (function() {
-            'use strict';
+<!-- ====== Tag form ====== -->
+{% if show_tag_form %}
+<script>window.TMOverlay && TMOverlay.hold('tag-form');</script>
+<div class="modal-overlay" data-close-url="{% url 'Manager:dashboard' %}">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="tagFormTitle">
+        <div class="modal-header">
+            <h2 id="tagFormTitle">New tag</h2>
+            <a href="{% url 'Manager:dashboard' %}" class="icon-btn" aria-label="Close"><i class="fas fa-xmark"></i></a>
+        </div>
+        <form method="post" action="{% url 'Manager:add_tag' %}">
+            {% csrf_token %}
+            <div class="modal-body">
+                <div style="display:flex;gap:10px;align-items:flex-end;">
+                    {% for field in tag_form %}
+                    <div class="form-group" style="{% if field.name == 'name' %}flex:1;{% endif %}">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<ul class="errorlist">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'Manager:dashboard' %}" class="btn">Cancel</a>
+                <button type="submit" class="btn btn-primary">Add tag</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
 
-            // Auto-hide messages after 5 seconds
-            const messages = document.querySelectorAll('.message');
-            messages.forEach(msg => {
-                setTimeout(() => {
-                    msg.style.opacity = '0';
-                    msg.style.transform = 'translateX(40px)';
-                    setTimeout(() => msg.remove(), 400);
-                }, 5000);
-            });
+{% endwith %}
+{% endblock %}
 
-            // Reminder menu: only show "Remind me at" for a specific date & time.
-            const reminderSelect = document.querySelector('[data-reminder-select]');
-            const reminderDateGroup = document.querySelector('.field-reminder_date');
-            function updateReminderFields() {
-                if (!reminderSelect || !reminderDateGroup) return;
-                const custom = reminderSelect.value === 'custom';
-                reminderDateGroup.style.display = custom ? '' : 'none';
-                const dateInput = reminderDateGroup.querySelector('input');
-                if (dateInput) dateInput.required = custom;
-                const device = document.querySelector('.reminder-device');
-                if (device) device.style.display = reminderSelect.value === 'none' ? 'none' : '';
-            }
-            if (reminderSelect) {
-                reminderSelect.addEventListener('change', updateReminderFields);
-                updateReminderFields();
-            }
+{% block body_end %}
+<script>
+(function () {
+    'use strict';
 
-            // Close modal when clicking overlay background
-            document.querySelectorAll('.modal-overlay').forEach(overlay => {
-                overlay.addEventListener('click', function(e) {
-                    if (e.target === this) {
-                        window.location.href = "{% url 'Manager:dashboard' %}";
-                    }
-                });
-            });
+    // Filters panel: open / close.
+    var toggle = document.querySelector('[data-filter-toggle]');
+    var panel = document.getElementById('filterPanel');
+    if (toggle && panel) {
+        toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        toggle.addEventListener('click', function () {
+            panel.hidden = !panel.hidden;
+            toggle.setAttribute('aria-expanded', String(!panel.hidden));
+            if (!panel.hidden) { var first = panel.querySelector('select'); if (first) first.focus(); }
+        });
+    }
+    // Changing the sort order applies it right away.
+    var sort = document.querySelector('.list-filters select[name="sort"]');
+    if (sort) sort.addEventListener('change', function () { sort.form.submit(); });
 
-            console.log('✨ TaskMaster Dashboard (Django) loaded!');
-        })();
-        
-        {% comment %} document.addEventListener('DOMContentLoaded', function () {
-            const cycle    = document.getElementById('id_repeat_cycle');
-            const weekGrp  = document.getElementById('id_week_days').closest('.form-group');
-            const monthGrp = document.getElementById('id_month_days').closest('.form-group');
-            const customGrp = document.getElementById('id_custom_repeat_cycle').closest('.form-group');
+    // Reminder menu: only show "Remind me at" for a specific date & time.
+    var reminderSelect = document.querySelector('[data-reminder-select]');
+    var reminderDateGroup = document.querySelector('.field-reminder_date');
+    function updateReminderFields() {
+        if (!reminderSelect || !reminderDateGroup) return;
+        var custom = reminderSelect.value === 'custom';
+        reminderDateGroup.style.display = custom ? '' : 'none';
+        var dateInput = reminderDateGroup.querySelector('input');
+        if (dateInput) dateInput.required = custom;
+        var device = document.querySelector('.reminder-device');
+        if (device) device.style.display = reminderSelect.value === 'none' ? 'none' : '';
+    }
+    if (reminderSelect) {
+        reminderSelect.addEventListener('change', updateReminderFields);
+        updateReminderFields();
+    }
 
-            function update() {
-                const v = cycle.value;
-                weekGrp.style.display  = (v === 'weekly')  ? '' : 'none';
-                monthGrp.style.display = (v === 'monthly') ? '' : 'none';
-                customGrp.style.display = (v === 'daily')  ? '' : 'none';
-            }
-            cycle.addEventListener('change', update);
-            update();
-        }); {% endcomment %}
-
-    </script>
-
-    {% include "Manager/_achievement_unlock.html" %}
-    {% include "Manager/_tour.html" %}
-    {% include "Manager/_datetime_picker.html" %}
-</body>
-</html>
+    // Close a form window by clicking outside it, or with Escape.
+    document.querySelectorAll('.modal-overlay').forEach(function (overlay) {
+        overlay.addEventListener('mousedown', function (e) {
+            if (e.target === overlay) window.location.href = overlay.dataset.closeUrl;
+        });
+        var first = overlay.querySelector('input:not([type=hidden]), select, textarea');
+        if (first) first.focus();
+    });
+    document.addEventListener('keydown', function (e) {
+        var overlay = document.querySelector('.modal-overlay');
+        if (e.key === 'Escape' && overlay && !document.querySelector('.dtp-pop:not([hidden])')) {
+            window.location.href = overlay.dataset.closeUrl;
+        }
+    });
+})();
+</script>
+{% include "Manager/_datetime_picker.html" %}
+{% endblock %}

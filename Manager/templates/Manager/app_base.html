@@ -1,230 +1,99 @@
-{% load static %}{% load static_version %}
-<!DOCTYPE html>
+{% load static %}{% load static_version %}<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{% block title %}Task Master{% endblock %}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
-    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
-    <script src="{% static_v 'Manager/js/confirm-dialog.js' %}" defer></script>
+    {# Run before any stylesheet, so a slow external stylesheet never blocks the page #}
+    <script src="{% static_v 'Manager/js/timezone.js' %}"></script>
     <script src="{% static_v 'Manager/js/overlay.js' %}"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}TaskMaster{% endblock %}</title>
+{% include "Manager/_fonts.html" %}
+    {% icons_css %}
+    <link rel="stylesheet" href="{% static_v 'Manager/css/ui.css' %}" />
+    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
     <link rel="stylesheet" href="{% static_v 'Manager/css/streak.css' %}" />
     <link rel="stylesheet" href="{% static_v 'Manager/css/achievements.css' %}" />
+    <script src="{% static_v 'Manager/js/confirm-dialog.js' %}" defer></script>
+    <script src="{% static_v 'Manager/js/ember.js' %}" defer></script>
     {% include "Manager/_push_head.html" %}
+    {% block extra_head %}{% endblock %}
     <style>
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-
-        :root {
-            --bg-primary: #0b0e1a;
-            --bg-secondary: #11162b;
-            --bg-card: rgba(255, 255, 255, 0.04);
-            --bg-hover: rgba(124, 109, 240, 0.08);
-            --border-glass: rgba(255, 255, 255, 0.08);
-            --text-primary: #f0f3ff;
-            --text-secondary: #a8b3d9;
-            --text-muted: #6b7aa3;
-            --accent-1: #7c6df0;
-            --accent-2: #a78bfa;
-            --accent-3: #6ee7b7;
-            --danger: #f87171;
-            --warning: #fbbf24;
-            --gold: #fbbf24;
-            --silver: #d1d5db;
-            --bronze: #d97706;
-            --accent-gradient: linear-gradient(135deg, #7c6df0, #a78bfa, #6ee7b7);
-            --shadow-glow: 0 8px 40px rgba(124, 109, 240, 0.25);
-            --radius-lg: 20px;
-            --radius-md: 14px;
-            --radius-sm: 10px;
-            --sidebar-width: 72px;
-        }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            min-height: 100vh;
-            display: flex;
-        }
-        a { color: var(--accent-2); }
-        * { scrollbar-color: var(--accent-1) transparent; scrollbar-width: thin; }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: var(--accent-1); border-radius: 10px; }
-
-        /* ——— Sidebar (same look as the dashboard) ——— */
-        .sidebar {
-            width: var(--sidebar-width);
-            background: var(--bg-secondary);
-            border-right: 1px solid var(--border-glass);
-            display: flex; flex-direction: column; align-items: center;
-            padding: 24px 0 20px;
-            flex-shrink: 0;
-            height: 100vh; position: sticky; top: 0;
-        }
-        .sidebar .logo { font-size: 28px; color: var(--accent-2); margin-bottom: 32px; }
-        .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; align-items: center; }
-        .sidebar nav a {
-            display: flex; align-items: center; justify-content: center;
-            width: 48px; height: 48px; border-radius: 14px;
-            color: var(--text-secondary); font-size: 18px; text-decoration: none;
-            transition: background .25s, color .25s;
-        }
-        .sidebar nav a:hover { background: rgba(124, 109, 240, 0.12); color: var(--accent-2); }
-        .sidebar nav a.active { background: var(--accent-gradient); color: #fff; box-shadow: var(--shadow-glow); }
-
-        /* ——— Main ——— */
-        .main { flex: 1; min-width: 0; padding: 32px clamp(16px, 3vw, 40px) 48px; }
-        .page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
-        .page-header h1 { font-size: 1.6rem; font-weight: 700; display: flex; align-items: center; gap: 12px; }
-        .page-header h1 i { color: var(--accent-2); }
-        .page-header .sub { color: var(--text-secondary); font-size: .9rem; margin-top: 4px; }
-        .admin-badge {
-            font-size: .65rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-            padding: 4px 10px; border-radius: 999px;
-            background: rgba(251, 191, 36, 0.12); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.3);
-        }
-
-        .btn {
-            display: inline-flex; align-items: center; gap: 8px;
-            padding: 9px 16px; border-radius: var(--radius-sm);
-            background: var(--bg-card); border: 1px solid var(--border-glass);
-            color: var(--text-primary); font: 500 .85rem 'Inter', sans-serif;
-            text-decoration: none; cursor: pointer; transition: border-color .2s, background .2s;
-        }
-        .btn:hover { border-color: var(--accent-1); background: var(--bg-hover); }
-        .btn-primary { background: var(--accent-gradient); border: none; color: #fff; }
-
-        .card { background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 20px; }
-        .card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
-        .card h3 i { color: var(--accent-2); }
-
-        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 24px; }
-        .stat { background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 16px 18px; }
-        .stat .label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
-        .stat .value { font-size: 1.6rem; font-weight: 700; margin-top: 6px; }
-        .stat .hint { font-size: .75rem; color: var(--text-secondary); margin-top: 2px; }
-
-        .pill { display: inline-flex; align-items: center; gap: 5px; font-size: .7rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
-        .pill.ok { background: rgba(110, 231, 183, .12); color: var(--accent-3); }
-        .pill.off { background: rgba(248, 113, 113, .12); color: var(--danger); }
-        .pill.admin { background: rgba(251, 191, 36, .12); color: var(--gold); }
-        .pill.muted { background: rgba(255, 255, 255, .06); color: var(--text-secondary); }
-        .pill.staff { background: rgba(167, 139, 250, .14); color: var(--accent-2); }
-
-        /* ——— Forms used by the control panel ——— */
-        .field, .select {
-            background: var(--bg-secondary); border: 1px solid var(--border-glass); color: var(--text-primary);
-            border-radius: var(--radius-sm); padding: 9px 12px; font: .85rem 'Inter', sans-serif; min-width: 0;
-        }
-        .field:focus, .select:focus { outline: none; border-color: var(--accent-1); }
-        .inline-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-        .inline-form .field { flex: 1 1 180px; }
-        .btn-danger { border-color: rgba(248, 113, 113, .45); color: var(--danger); }
-        .btn-danger:hover { background: rgba(248, 113, 113, .10); border-color: var(--danger); }
-        .btn-success { border-color: rgba(110, 231, 183, .45); color: var(--accent-3); }
-        .btn-success:hover { background: rgba(110, 231, 183, .10); border-color: var(--accent-3); }
-        .help { font-size: .75rem; color: var(--text-muted); margin-top: 6px; }
-
-        /* ——— Activity log rows ——— */
-        .log { list-style: none; }
-        .log li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-glass); font-size: .83rem; }
-        .log li:last-child { border-bottom: none; }
-        .log .icon { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(124,109,240,.14); color: var(--accent-2); font-size: .8rem; }
-        .log .icon.ban, .log .icon.delete, .log .icon.score_remove, .log .icon.score_reset { background: rgba(248,113,113,.12); color: var(--danger); }
-        .log .icon.unban, .log .icon.score_add { background: rgba(110,231,183,.12); color: var(--accent-3); }
-        .log .when { font-size: .72rem; color: var(--text-muted); margin-top: 2px; }
-        .log .details { color: var(--text-secondary); margin-top: 2px; word-break: break-word; }
-
-        .avatar {
-            width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
-            display: flex; align-items: center; justify-content: center;
-            background: rgba(124, 109, 240, .18); color: var(--accent-2); font-weight: 700; font-size: .85rem;
-        }
-        .muted { color: var(--text-muted); }
-
-        /* ——— Messages ——— */
-        .messages { position: fixed; top: 16px; right: 16px; z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
-        .message { background: var(--bg-secondary); border: 1px solid var(--border-glass); border-left: 3px solid var(--accent-1); padding: 12px 16px; border-radius: var(--radius-sm); font-size: .85rem; }
-
-        .sidebar-bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border-glass); }
-        .sidebar-bottom button {
-            width: 44px; height: 44px; border-radius: 14px; border: none; background: none; cursor: pointer;
-            color: var(--text-secondary); font-size: 17px; transition: background .25s, color .25s;
-        }
-        .sidebar-bottom button:hover { background: rgba(124, 109, 240, 0.1); color: var(--accent-2); }
-        .sidebar-bottom .me {
-            width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-            background: var(--accent-gradient); color: #0b0e1a; font-weight: 700; font-size: 15px; text-decoration: none;
-            border: 2px solid transparent; transition: transform .25s, border-color .25s;
-        }
-        .sidebar-bottom .me:hover, .sidebar-bottom .me.active { border-color: var(--accent-3); transform: scale(1.06); }
-
-        @media (max-width: 700px) {
-            body { flex-direction: column; }
-            .sidebar { width: 100%; height: auto; position: static; flex-direction: row; padding: 10px 16px; }
-            .sidebar-bottom { flex-direction: row; border-top: none; padding-top: 0; }
-            .sidebar-bottom button { width: 40px; height: 40px; }
-            .sidebar-bottom .me { width: 36px; height: 36px; font-size: 13px; }
-            .sidebar .logo { margin: 0 16px 0 0; font-size: 22px; }
-            .sidebar nav { flex-direction: row; flex: 1; justify-content: flex-start; }
-            .sidebar nav a { width: 40px; height: 40px; font-size: 16px; }
-            .main { padding: 20px 16px 40px; }
-        }
         {% block extra_css %}{% endblock %}
     </style>
+    {# Small-screen rules come last so they win over the page's own styles #}
+    <link rel="stylesheet" href="{% static_v 'Manager/css/app-mobile.css' %}" />
 </head>
 <body>
-    {% if messages %}
-    <div class="messages">
-        {% for message in messages %}<div class="message">{{ message }}</div>{% endfor %}
-    </div>
-    {% endif %}
+{% with page=request.resolver_match.url_name me=request.user %}
+<div class="app">
+    <aside class="side">
+        <a href="{% url 'Manager:dashboard' %}" class="side-brand" title="TaskMaster">
+            <span class="brand-mark"><i class="fas fa-fire-flame-curved"></i></span>
+            <span>TaskMaster</span>
+        </a>
+        <a href="{% url 'Manager:dashboard' %}?show_form=1" class="btn btn-primary side-new"><i class="fas fa-plus"></i> New task</a>
 
-    {% with page=request.resolver_match.url_name %}
-    <aside class="sidebar">
-        <div class="logo"><i class="fas fa-tasks"></i></div>
-        <nav>
-            <a href="{% url 'Manager:dashboard' %}" title="Dashboard"><i class="fas fa-th-large"></i></a>
-            <a href="{% url 'Manager:goallist' %}" title="Goals"><i class="fas fa-bullseye"></i></a>
-            <a href="{% url 'Manager:leader-board' %}" title="Leaderboard"><i class="fas fa-trophy"></i></a>
-            {% if request.user.is_superuser %}
-            <a href="{% url 'Manager:control_panel' %}" title="Control Panel" class="{% if page == 'control_panel' %}active{% endif %}"><i class="fas fa-tools"></i></a>
-            <a href="{% url 'Manager:admin_leaderboard' %}" title="Admin Leaderboard (all users)" class="{% if page == 'admin_leaderboard' or page == 'admin_user_detail' %}active{% endif %}"><i class="fas fa-user-shield"></i></a>
-            <a href="{% url 'Manager:admin_log' %}" title="Activity Log" class="{% if page == 'admin_log' %}active{% endif %}"><i class="fas fa-history"></i></a>
+        <nav class="side-nav" data-tour="sidebar" aria-label="Main">
+            <a href="{% url 'Manager:dashboard' %}" title="Tasks"
+               class="side-link{% if page == 'dashboard' or page == 'task_detail' or page == 'task_edit' or page == 'task_delete' or page == 'recurring_create' or page == 'recurring_edit' %} active{% endif %}">
+                <i class="fas fa-list-check"></i><span>Tasks</span></a>
+            <a href="{% url 'Manager:goallist' %}" title="Goals"
+               class="side-link{% if page == 'goallist' or page == 'goal_create' or page == 'goal_update' or page == 'goal_delete' %} active{% endif %}">
+                <i class="fas fa-bullseye"></i><span>Goals</span></a>
+            <a href="{% url 'Manager:leader-board' %}" title="Leaderboard"
+               class="side-link{% if page == 'leader-board' or page == 'player_profile' %} active{% endif %}">
+                <i class="fas fa-trophy"></i><span>Leaderboard</span></a>
+            {% if me.is_superuser %}
+            <div class="side-label">Admin</div>
+            <a href="{% url 'Manager:control_panel' %}" title="Control panel"
+               class="side-link{% if page == 'control_panel' %} active{% endif %}">
+                <i class="fas fa-sliders"></i><span>Control panel</span></a>
+            <a href="{% url 'Manager:admin_leaderboard' %}" title="All users"
+               class="side-link{% if page == 'admin_leaderboard' or page == 'admin_user_detail' %} active{% endif %}">
+                <i class="fas fa-users"></i><span>All users</span></a>
+            <a href="{% url 'Manager:admin_log' %}" title="Activity log"
+               class="side-link{% if page == 'admin_log' %} active{% endif %}">
+                <i class="fas fa-clock-rotate-left"></i><span>Activity log</span></a>
             {% endif %}
         </nav>
-        <div class="sidebar-bottom">
+
+        <div class="side-foot">
+            <a href="{% url 'Manager:profile' %}" class="side-user{% if page == 'profile' %} active{% endif %}" title="Your profile">
+                <span class="avatar" data-tour="avatar">{{ me.username|slice:":2"|upper }}</span>
+                <span class="who"><strong>{% if me.get_full_name %}{{ me.get_full_name }}{% else %}{{ me.username }}{% endif %}</strong><small>{{ me.email }}</small></span>
+            </a>
             <form action="{% url 'Manager:logout' %}" method="post">
                 {% csrf_token %}
-                <button type="submit" title="Log out"><i class="fas fa-sign-out-alt"></i></button>
+                <button type="submit" class="icon-btn" title="Log out" aria-label="Log out"><i class="fas fa-arrow-right-from-bracket"></i></button>
             </form>
-            <a href="{% url 'Manager:profile' %}" class="me {% if page == 'profile' %}active{% endif %}" data-tour="avatar" title="Your profile">{{ request.user.username|slice:":2"|upper }}</a>
         </div>
     </aside>
-    {% endwith %}
 
     <main class="main">
-        {% block content %}{% endblock %}
+        <div class="page{% block page_class %}{% endblock %}">
+            {% block content %}{% endblock %}
+        </div>
     </main>
+</div>
+{% endwith %}
 
-    <script>
-        // Fade out pop-up messages after a few seconds (click to close sooner).
-        document.querySelectorAll('.messages .message').forEach(function (msg, i) {
-            msg.style.transition = 'opacity .4s, transform .4s';
-            msg.style.cursor = 'pointer';
-            function hide() {
-                msg.style.opacity = '0';
-                msg.style.transform = 'translateX(30px)';
-                setTimeout(function () { msg.remove(); }, 400);
-            }
-            msg.addEventListener('click', hide);
-            setTimeout(hide, 5000 + i * 800);
-        });
-    </script>
-    {% include "Manager/_achievement_unlock.html" %}
-    {% include "Manager/_tour.html" %}
+{% if messages %}
+<div class="messages" role="status">
+    {% for message in messages %}
+    <div class="message {{ message.tags }}"><i class="fas {% if message.level_tag == 'error' %}fa-circle-exclamation{% elif message.level_tag == 'success' %}fa-circle-check{% elif message.level_tag == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %}"></i><span>{{ message }}</span></div>
+    {% endfor %}
+</div>
+{% endif %}
+<script>
+    // Pop-up messages close by themselves after a few seconds (click to close sooner).
+    document.querySelectorAll('.messages .message').forEach(function (msg, i) {
+        function hide() { msg.classList.add('hide'); setTimeout(function () { msg.remove(); }, 300); }
+        msg.addEventListener('click', hide);
+        setTimeout(hide, 5000 + i * 900);
+    });
+</script>
+{% block body_end %}{% endblock %}
+{% include "Manager/_achievement_unlock.html" %}
+{% include "Manager/_tour.html" %}
 </body>
 </html>

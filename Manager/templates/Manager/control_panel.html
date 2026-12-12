@@ -3,8 +3,8 @@
 {% block title %}Task Master · Control Panel{% endblock %}
 
 {% block extra_css %}
-        .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-        .shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 24px; }
+        .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+        .shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; margin-bottom: 24px; }
         .shortcut {
             display: flex; gap: 12px; align-items: center; padding: 16px; text-decoration: none; color: var(--text-primary);
             background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-md);

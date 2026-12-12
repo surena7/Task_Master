@@ -24,6 +24,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 #   DJANGO_SECRET_KEY      a long random value (never the development key below)
 #   DJANGO_DEBUG=0         turns debug off (and the secure-cookie settings further down on)
 #   DJANGO_ALLOWED_HOSTS   e.g. "taskmaster.example.com,www.taskmaster.example.com"
+#   DJANGO_CSRF_TRUSTED_ORIGINS  e.g. "https://taskmaster.example.com" (needed behind a proxy or tunnel)
+#   DJANGO_BEHIND_PROXY=1  the site is reached through an https proxy or tunnel (see go_live.ps1)
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get(
@@ -35,6 +37,10 @@ SECRET_KEY = os.environ.get(
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()]
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
+if os.environ.get("DJANGO_BEHIND_PROXY") == "1":
+    # The proxy talks to Django over plain http and says in this header that the visitor used https.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 if not DEBUG:
     # Production (HTTPS): only send login and form cookies over secure connections.
@@ -63,6 +69,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Read dates/times on each user's own clock (their browser's time zone).
+    'Manager.timezones.UserTimezoneMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -153,20 +161,61 @@ LOGIN_REDIRECT_URL = "Manager:dashboard"
 LOGOUT_REDIRECT_URL = "Manager:login"
 
 # ---------- Email (used by "Forgot password?") ----------
-# Without EMAIL_HOST the emails are printed in the runserver window instead of being sent,
-# which is handy while developing. To send real emails, set these environment variables:
-#   EMAIL_HOST, EMAIL_PORT (default 587), EMAIL_HOST_USER, EMAIL_HOST_PASSWORD,
-#   EMAIL_USE_TLS (default 1) and DEFAULT_FROM_EMAIL.
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+# Real emails are sent through an SMTP mail account. Set it up in email_settings.json
+# (copy email_settings.example.json; the real file is never committed) or with
+# environment variables (EMAIL_HOST, EMAIL_PORT, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD,
+# EMAIL_USE_TLS, EMAIL_USE_SSL, DEFAULT_FROM_EMAIL), which win over the file.
+# Without a host the emails are printed in the runserver window instead (handy while developing).
+# Check the setup with:  python manage.py send_test_email you@example.com
+import json as _json
+
+_email_file = BASE_DIR / "email_settings.json"
+_email = _json.loads(_email_file.read_text(encoding="utf-8")) if _email_file.exists() else {}
+
+
+def _email_setting(env_name, key, default=""):
+    value = os.environ.get(env_name)
+    return value if value is not None else _email.get(key, default)
+
+
+def _flag(value):
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+EMAIL_HOST = _email_setting("EMAIL_HOST", "host")
 EMAIL_BACKEND = (
     "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
     else "django.core.mail.backends.console.EmailBackend"
 )
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "TaskMaster <no-reply@taskmaster.local>")
+EMAIL_PORT = int(_email_setting("EMAIL_PORT", "port", 587))
+EMAIL_HOST_USER = _email_setting("EMAIL_HOST_USER", "username")
+EMAIL_HOST_PASSWORD = _email_setting("EMAIL_HOST_PASSWORD", "password")
+# Port 465 uses SSL from the start; 587 (the usual one) upgrades with TLS.
+EMAIL_USE_SSL = _flag(_email_setting("EMAIL_USE_SSL", "use_ssl", EMAIL_PORT == 465))
+EMAIL_USE_TLS = not EMAIL_USE_SSL and _flag(_email_setting("EMAIL_USE_TLS", "use_tls", True))
+EMAIL_TIMEOUT = 20   # seconds; a slow mail server never hangs the page forever
+DEFAULT_FROM_EMAIL = _email_setting(
+    "DEFAULT_FROM_EMAIL", "from_email",
+    f"TaskMaster <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "TaskMaster <no-reply@taskmaster.local>",
+)
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# The site's address, for links in emails sent in the background (reminders).
+SITE_URL = _email_setting("SITE_URL", "site_url", "http://127.0.0.1:8000").rstrip("/")
+# Email a reminder when no device could receive it: "auto" = only when a real mail
+# account is set up (not when emails are just printed in the console).
+REMINDER_EMAILS = "auto"
+
+# Show email sending problems in the server window (Django only logs them, so a broken
+# mail setup would otherwise fail silently).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "django.contrib.auth": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "Manager.email": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}
 # Password reset links stop working after 3 days.
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
 
@@ -186,5 +235,5 @@ VAPID_ADMIN_EMAIL = os.environ.get("VAPID_ADMIN_EMAIL", _vapid.get("admin_email"
 
 # While `manage.py runserver` is running, check for due reminders in the background
 # every REMINDER_CHECK_SECONDS. In production run `python manage.py send_reminders --loop` instead.
-REMINDERS_AUTORUN = DEBUG
+REMINDERS_AUTORUN = os.environ.get("TASKMASTER_REMINDERS_AUTORUN", "1" if DEBUG else "0") == "1"
 REMINDER_CHECK_SECONDS = 30

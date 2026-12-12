@@ -179,6 +179,7 @@
             const w = this.pop.offsetWidth, h = this.pop.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
             let top = r.bottom + 8;
             if (top + h > vh - 12) top = r.top - h - 8 > 12 ? r.top - h - 8 : Math.max(12, vh - h - 12);
+            top = Math.max(12, Math.min(top, vh - h - 12));   // always fully on screen
             let left = Math.min(Math.max(12, r.left), vw - w - 12);
             this.pop.style.left = left + "px";
             this.pop.style.top = top + "px";

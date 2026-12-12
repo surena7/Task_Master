@@ -7,19 +7,21 @@ from django.apps import AppConfig
 
 
 def _reminder_loop(interval):
-    """Background loop used during development (see ManagerConfig.ready)."""
-    from django.db import close_old_connections
+    """Background loop used while runserver runs (see ManagerConfig.ready).
 
-    from Manager.reminder_check import check_and_send_reminders
+    Starts with a check (reminders that came due while the server was off go out right
+    away), then sleeps exactly until the next reminder is due (at most `interval` seconds).
+    """
+    from Manager.reminder_check import run_forever
 
+    time.sleep(2)   # let the server finish starting
     while True:
-        time.sleep(interval)
         try:
-            close_old_connections()
-            check_and_send_reminders()
+            run_forever(max_wait=interval)
         except Exception:  # keep the loop alive no matter what
             import logging
-            logging.getLogger(__name__).exception("Reminder check failed")
+            logging.getLogger(__name__).exception("Reminder loop crashed; restarting")
+            time.sleep(5)
 
 
 class ManagerConfig(AppConfig):

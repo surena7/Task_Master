@@ -361,11 +361,35 @@ class CustomRegisterForm(UserCreationForm):
 
 
 class ResetPasswordForm(PasswordResetForm):
-    """'Forgot password?' form with the same look as the login page."""
+    """'Forgot password?' form with the same look as the login page.
+
+    Django's own form swallows sending errors (it only logs them), so a broken mail
+    setup would show "Check your email" while nothing is sent. This one remembers the
+    failure so the page can say so.
+    """
     email = forms.EmailField(
         label="Email", max_length=254,
         widget=forms.EmailInput(attrs={"placeholder": "Your Email Address", "autocomplete": "email", "autofocus": True}),
     )
+    send_failed = False
+
+    def send_mail(self, subject_template_name, email_template_name, context, from_email, to_email,
+                  html_email_template_name=None):
+        import logging
+        from django.core.mail import EmailMultiAlternatives
+        from django.template import loader
+        subject = "".join(loader.render_to_string(subject_template_name, context).splitlines())
+        message = EmailMultiAlternatives(subject, loader.render_to_string(email_template_name, context),
+                                         from_email, [to_email])
+        if html_email_template_name:
+            message.attach_alternative(loader.render_to_string(html_email_template_name, context), "text/html")
+        try:
+            message.send()
+        except Exception:
+            self.send_failed = True
+            logging.getLogger("Manager.email").exception(
+                "Could not send the password reset email (user id %s). Check the mail settings "
+                "with: python manage.py send_test_email you@example.com", context["user"].pk)
 
 
 class NewPasswordForm(SetPasswordForm):

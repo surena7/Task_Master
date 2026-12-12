@@ -1,0 +1,17 @@
+{
+    // GitHub Codespaces: runs TaskMaster in the cloud and gives it a public https link.
+    // On github.com: Code -> Codespaces -> Create codespace. The site starts by itself;
+    // the link is printed in the terminal (and kept in live/current_link.txt).
+    "name": "TaskMaster",
+    "image": "mcr.microsoft.com/devcontainers/python:3.12",
+    "forwardPorts": [8000],
+    "portsAttributes": {
+        "8000": { "label": "TaskMaster", "onAutoForward": "silent" }
+    },
+    "postCreateCommand": "pip install --no-cache-dir -r requirements.txt",
+    "postStartCommand": "bash .devcontainer/start.sh",
+    "postAttachCommand": "cat live/current_link.txt 2>/dev/null || true",
+    "customizations": {
+        "codespaces": { "openFiles": [".devcontainer/README.md"] }
+    }
+}
