@@ -1,13 +1,13 @@
 /* Task detail page (Manager/task-detail.html). Builds on ui.css. */
 
-.detail-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 22px; }
+.detail-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 28px; }
 .detail-head form { display: contents; }
 .detail-title { flex: 1; min-width: 0; }
-.detail-title h1 { font-size: 22px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.detail-title h1 { font-size: 32px; line-height: 1.15; overflow-wrap: anywhere; }
 .detail-status { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .detail-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
-.check.big { width: 24px; height: 24px; margin-top: 3px; font-size: 11px; }
+.check.big { width: 26px; height: 26px; margin-top: 8px; font-size: 11px; }
 span.check.big { cursor: default; }
 
 .prose { color: var(--text-2); line-height: 1.6; overflow-wrap: anywhere; }
@@ -25,7 +25,7 @@ span.check.big { cursor: default; }
 .time-figures { display: flex; gap: 32px; }
 .time-figures div { display: flex; flex-direction: column; gap: 2px; }
 .time-figures .muted { font-size: 12.5px; }
-.time-figures strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.time-figures strong { font-family: var(--font-display); font-size: 26px; font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .time-note { font-size: 12.5px; color: var(--danger); margin-top: 6px; }
 .time-tools { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .time-log { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -33,7 +33,7 @@ span.check.big { cursor: default; }
 .time-log .minutes-input { width: 110px; height: 28px; font-size: 13px; }
 .stopwatch { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent-text); margin-right: 4px; }
 
-.props-card { padding: 4px 18px 18px; }
+.props-card { padding: 4px 20px 20px; }
 .props { grid-template-columns: 104px 1fr; border-top: 0; }
 .props > dt, .props > dd { font-size: 13.5px; }
 .props > dd .chip { margin-bottom: 2px; }

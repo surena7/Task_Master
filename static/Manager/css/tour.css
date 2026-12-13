@@ -125,3 +125,8 @@
 @media (prefers-reduced-motion: reduce) {
     .tm-tour, .tm-spot, .tm-card, .tm-card.pop, .tm-shape, .tm-finish, .tm-point { transition: none !important; animation: none !important; }
 }
+
+/* Match the app: pill buttons, softer card corners, ember spotlight */
+.tm-card { border-radius: var(--radius-xl, 22px); border-color: var(--hairline-strong, #e3e6eb); }
+.tm-btn, .tm-resume button { border-radius: 999px; }
+.tm-spot { box-shadow: 0 0 0 200vmax rgba(8, 6, 5, .66); }

@@ -28,45 +28,50 @@
 .streak-md .streak-count { font-size: 1.1rem; }
 .streak-lg .streak-count { font-size: 1.6rem; }
 
-.flame-outer { fill: var(--outer); }
-.flame-inner { fill: var(--inner); }
-.flame-core  { fill: var(--core); }
+/* Drawn as glowing contour lines, like the fire on the home page: the outline repeats
+   inward, each ring hotter than the one outside it, around a small bright core. */
+.fc { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
+.fc1 { stroke: var(--rim); fill: color-mix(in srgb, var(--rim) 10%, transparent); }
+.fc2 { stroke: var(--outer); }
+.fc3 { stroke: var(--inner); }
+.fc4 { stroke: var(--core); opacity: .8; }
+.streak-sm .fc { stroke-width: 1.2px; }
+/* Small flames keep two rings so the lines stay apart */
+.streak-sm .fc3, .streak-sm .fc4 { display: none; }
+.streak-sm .fc1 { fill: color-mix(in srgb, var(--rim) 22%, transparent); }
+.streak-md .fc { stroke-width: 1.4px; }
+.streak-xl .fc { stroke-width: 1.8px; }
+.flame-core { fill: var(--core); transform: translate(0, 2px) scale(.78); }
 .flame-sparks circle { fill: var(--spark); }
 
-/* ——— Colours per stage ——— */
-.streak-stage-0 { --outer: #4a4038; --inner: #5e5249; --glow: transparent; }
+/* ——— Colours per stage: the outer ring deepest, the core palest ——— */
+.streak-stage-0 { --rim: #6b6058; --glow: transparent; }
+.streak-stage-0 .fc1 { stroke-dasharray: 2 3; fill: none; }
 .streak-stage-0 .streak-count { color: #8f8275; }
-.streak-stage-1 { --outer: #f97316; --inner: #fbbf24; --glow: rgba(249, 115, 22, .45); --speed: 1.8s; }
-.streak-stage-2 { --outer: #f97316; --inner: #fbbf24; --core: #fef3c7; --glow: rgba(249, 115, 22, .55); --speed: 1.5s; }
-.streak-stage-3 { --outer: #ef4444; --inner: #f97316; --core: #fde68a; --glow: rgba(239, 68, 68, .6); --speed: 1.25s; }
-.streak-stage-4 { --outer: #f97316; --inner: #fbbf24; --core: #60a5fa; --glow: rgba(96, 165, 250, .6); --spark: #93c5fd; --speed: 1.1s; }
+.streak-stage-1 { --rim: #e11d48; --outer: #f97316; --inner: #fbbf24; --core: #fff1d6; --glow: rgba(249, 115, 22, .5); --speed: 2.4s; }
+.streak-stage-2 { --rim: #e11d48; --outer: #f97316; --inner: #fbbf24; --core: #fef9c3; --glow: rgba(249, 115, 22, .55); --speed: 2.1s; }
+.streak-stage-3 { --rim: #be123c; --outer: #ef4444; --inner: #fb923c; --core: #fde68a; --glow: rgba(239, 68, 68, .6); --speed: 1.9s; }
+.streak-stage-4 { --rim: #e11d48; --outer: #f97316; --inner: #fbbf24; --core: #93c5fd; --glow: rgba(96, 165, 250, .6); --spark: #93c5fd; --speed: 1.7s; }
 .streak-stage-4 .streak-count { color: #93c5fd; }
-.streak-stage-5 { --outer: #a855f7; --inner: #ec4899; --core: #fde68a; --glow: rgba(168, 85, 247, .7); --spark: #f0abfc; --speed: 1s; }
-.streak-stage-5 .streak-count { color: #f0abfc; }
-.streak-stage-6 { --outer: #f59e0b; --inner: #fde047; --core: #ffffff; --glow: rgba(250, 204, 21, .85); --spark: #fef08a; --speed: .9s; }
+.streak-stage-5 { --rim: #9f1239; --outer: #e11d48; --inner: #fb7185; --core: #fde68a; --glow: rgba(225, 29, 72, .6); --spark: #fecdd3; --speed: 1.5s; }
+.streak-stage-5 .streak-count { color: #fb7185; }
+.streak-stage-6 { --rim: #ea580c; --outer: #f59e0b; --inner: #fde047; --core: #ffffff; --glow: rgba(250, 204, 21, .7); --spark: #fef08a; --speed: 1.4s; }
 .streak-stage-6 .streak-count { color: #fde047; }
 
 /* ——— Glow ——— */
-.streak-flame:not(.streak-stage-0) .flame-svg { filter: drop-shadow(0 0 4px var(--glow)); }
+.streak-flame:not(.streak-stage-0) .flame-svg { filter: drop-shadow(0 0 3px var(--glow)); }
 .streak-lg:not(.streak-stage-0) .flame-svg,
-.streak-xl:not(.streak-stage-0) .flame-svg { filter: drop-shadow(0 0 12px var(--glow)); }
-.streak-stage-6 .flame-svg { animation: flame-legend-glow 2.4s ease-in-out infinite; }
-@keyframes flame-legend-glow {
-    0%, 100% { filter: drop-shadow(0 0 10px rgba(250, 204, 21, .7)); }
-    50%      { filter: drop-shadow(0 0 22px rgba(250, 204, 21, 1)) drop-shadow(0 0 6px rgba(255, 255, 255, .6)); }
-}
+.streak-xl:not(.streak-stage-0) .flame-svg { filter: drop-shadow(0 0 10px var(--glow)); }
 
-/* ——— Flicker: each layer moves on its own so the shape keeps changing ——— */
-.flame-body, .flame-outer, .flame-inner, .flame-core {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-}
-.streak-flame:not(.streak-stage-0) .flame-outer { animation: flame-flicker var(--speed) ease-in-out infinite; }
-.streak-flame:not(.streak-stage-0) .flame-inner { animation: flame-flicker-inner calc(var(--speed) * .8) ease-in-out infinite; }
-.streak-flame:not(.streak-stage-0) .flame-core  { animation: flame-flicker-core calc(var(--speed) * .6) ease-in-out infinite; }
+/* ——— Flicker: each ring sways at its own pace, so the lines drift apart and back like the hero fire ——— */
+.flame-body, .fc, .flame-core { transform-box: fill-box; transform-origin: 50% 100%; }
+.streak-flame:not(.streak-stage-0) .fc1 { animation: flame-flicker var(--speed) ease-in-out infinite; }
+.streak-flame:not(.streak-stage-0) .fc2 { animation: flame-flicker-inner calc(var(--speed) * .85) ease-in-out infinite; }
+.streak-flame:not(.streak-stage-0) .fc3 { animation: flame-flicker calc(var(--speed) * .7) ease-in-out infinite reverse; }
+.streak-flame:not(.streak-stage-0) .fc4 { animation: flame-flicker-inner calc(var(--speed) * .6) ease-in-out infinite reverse; }
 .streak-stage-0 .flame-body { animation: flame-ember 3s ease-in-out infinite; }
 
-.flame-sparks circle { animation: flame-spark 1.6s ease-out infinite; opacity: 0; }
+.flame-sparks circle { animation: flame-spark 1.8s ease-out infinite; opacity: 0; }
 .flame-sparks circle:nth-child(2) { animation-delay: .4s; }
 .flame-sparks circle:nth-child(3) { animation-delay: .8s; }
 .flame-sparks circle:nth-child(4) { animation-delay: 1.1s; }
@@ -96,7 +101,7 @@
 @keyframes flame-spark {
     0%   { transform: translateY(0); opacity: 0; }
     15%  { opacity: 1; }
-    100% { transform: translateY(-22px); opacity: 0; }
+    100% { transform: translateY(-16px); opacity: 0; }
 }
 
 /* ——— At risk: nothing completed today yet, the flame dims and pulses ——— */

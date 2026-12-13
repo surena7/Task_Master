@@ -8,8 +8,15 @@
 .ach-md { width: 64px; height: 64px; }
 .ach-lg { width: 112px; height: 112px; }
 .ach-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.ach-inner { fill: rgba(20, 22, 28, .42); }
-.ach-icon { position: relative; z-index: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.ach-face { fill: color-mix(in srgb, var(--m3) 22%, #120d0a); }
+.ach-ring { fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ach-ring-1 { stroke-width: 1.75px; }
+.ach-ring-2 { stroke: var(--m2); stroke-width: 1px; opacity: .55; }
+.ach-ring-3 { stroke: var(--m1); stroke-width: 1px; stroke-dasharray: 1.5 3; opacity: .45; }
+.ach-sm .ach-ring-1 { stroke-width: 1.25px; }
+.ach-sm .ach-ring-3 { display: none; }
+.ach-lg .ach-ring-1 { stroke-width: 2px; }
+.ach-icon { position: relative; z-index: 1; color: var(--m1); filter: drop-shadow(0 0 6px var(--glow)); }
 .ach-sm .ach-icon { font-size: 13px; }
 .ach-md .ach-icon { font-size: 24px; }
 .ach-lg .ach-icon { font-size: 42px; }
@@ -19,15 +26,15 @@
 .ach-silver   { --m1: #ffffff; --m2: #c3cad6; --m3: #7c8796; --glow: rgba(203, 213, 225, .55); }
 .ach-gold     { --m1: #fff3b0; --m2: #fbbf24; --m3: #b45309; --glow: rgba(251, 191, 36, .65); }
 .ach-platinum { --m1: #e0fbff; --m2: #67e8f9; --m3: #0e7490; --glow: rgba(103, 232, 249, .65); }
-.ach-diamond  { --m1: #f5e8ff; --m2: #c084fc; --m3: #6d28d9; --glow: rgba(192, 132, 252, .75); }
+.ach-diamond  { --m1: #fff1f2; --m2: #fb7185; --m3: #9f1239; --glow: rgba(251, 113, 133, .7); }
 .ach-stop-1 { stop-color: var(--m1); }
 .ach-stop-2 { stop-color: var(--m2); }
 .ach-stop-3 { stop-color: var(--m3); }
-.ach-badge:not(.ach-locked) .ach-frame { filter: drop-shadow(0 2px 8px var(--glow)); }
+.ach-badge:not(.ach-locked) .ach-frame { filter: drop-shadow(0 0 6px var(--glow)); }
 
 /* Locked: muted, with a small lock */
-.ach-locked .ach-frame { filter: grayscale(1) opacity(.35); }
-.ach-locked .ach-icon { color: rgba(255, 255, 255, .75); text-shadow: none; }
+.ach-locked .ach-frame { filter: grayscale(1) opacity(.5); }
+.ach-locked .ach-icon { color: #8f8275; filter: none; }
 .ach-lock {
     position: absolute; right: -2px; bottom: -2px; z-index: 2;
     font-size: 9px; color: var(--text-3, #6f7685); background: var(--surface, #fff); border: 1px solid var(--border, #e3e6eb);

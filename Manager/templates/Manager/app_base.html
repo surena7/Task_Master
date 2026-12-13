@@ -23,7 +23,7 @@
     {# Small-screen rules come last so they win over the page's own styles #}
     <link rel="stylesheet" href="{% static_v 'Manager/css/app-mobile.css' %}" />
 </head>
-<body>
+<body{% block body_attrs %}{% endblock %}>
 {% with page=request.resolver_match.url_name me=request.user %}
 <div class="app">
     <aside class="side">

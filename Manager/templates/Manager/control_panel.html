@@ -8,10 +8,10 @@
         .shortcut {
             display: flex; gap: 12px; align-items: center; padding: 16px; text-decoration: none; color: var(--text-primary);
             background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-md);
-            transition: border-color .2s, background .2s;
+            transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
         }
-        .shortcut:hover { border-color: var(--accent-1); background: var(--bg-hover); }
-        .shortcut i { font-size: 1.2rem; color: var(--accent-2); width: 24px; text-align: center; }
+        .shortcut:hover { border-color: var(--hairline-strong); transform: translateY(-1px); text-decoration: none; }
+        .shortcut i { font-size: 1.1rem; color: var(--accent); width: 24px; text-align: center; }
         .shortcut small { display: block; color: var(--text-muted); font-size: .75rem; margin-top: 2px; }
         .people { list-style: none; }
         .people li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border-glass); font-size: .85rem; }
@@ -31,7 +31,7 @@
 {% block content %}
     <div class="page-header">
         <div>
-            <h1><i class="fas fa-tools"></i> Control Panel <span class="admin-badge">Superusers only</span></h1>
+            <h1>Control panel <span class="admin-badge">Superusers only</span></h1>
             <div class="sub">Manage users, roles, points and site announcements. Every change is recorded in the activity log.</div>
         </div>
     </div>
@@ -80,10 +80,10 @@
                         <span class="muted" style="font-size:.72rem;">{% if ann.is_active %}Showing{% else %}Hidden{% endif %} · {{ ann.created_at|date:"M d, Y" }}{% if ann.created_by %} · by {{ ann.created_by.username }}{% endif %}</span>
                         <span style="display:flex;gap:6px;">
                             <form method="post" action="{% url 'Manager:announcement_toggle' ann.pk %}">{% csrf_token %}
-                                <button class="btn" type="submit" style="padding:5px 10px;font-size:.75rem;">{% if ann.is_active %}<i class="fas fa-eye-slash"></i> Hide{% else %}<i class="fas fa-eye"></i> Show{% endif %}</button>
+                                <button class="btn btn-sm" type="submit">{% if ann.is_active %}<i class="fas fa-eye-slash"></i> Hide{% else %}<i class="fas fa-eye"></i> Show{% endif %}</button>
                             </form>
                             <form method="post" action="{% url 'Manager:announcement_delete' ann.pk %}" data-confirm-title="Delete announcement?" data-confirm-item="{{ ann.message|truncatechars:120 }}" data-confirm="It disappears from everyone's dashboard. This can't be undone.">{% csrf_token %}
-                                <button class="btn btn-danger" type="submit" style="padding:5px 10px;font-size:.75rem;"><i class="fas fa-trash-alt"></i></button>
+                                <button class="btn btn-sm btn-danger" type="submit"><i class="fas fa-trash-alt"></i></button>
                             </form>
                         </span>
                     </div>
@@ -131,7 +131,7 @@
                     <span class="who"><a href="{% url 'Manager:admin_user_detail' m.pk %}">{{ m.username }}</a>
                         <small>{% if m.ban_reason %}{{ m.ban_reason }}{% else %}No reason given{% endif %}{% if m.banned_at %} · {{ m.banned_at|date:"M d, Y" }}{% endif %}</small></span>
                     <form method="post" action="{% url 'Manager:admin_user_action' m.pk 'unban' %}">{% csrf_token %}
-                        <button type="submit" class="btn btn-success" style="padding:5px 10px;font-size:.75rem;"><i class="fas fa-unlock"></i> Unban</button>
+                        <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-unlock"></i> Unban</button>
                     </form>
                 </li>
                 {% empty %}

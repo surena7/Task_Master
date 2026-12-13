@@ -5,7 +5,7 @@
 {% block extra_css %}
         .profile { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
         .profile .avatar { width: 64px; height: 64px; font-size: 1.4rem; }
-        .profile h2 { font-size: 1.4rem; font-weight: 700; }
+        .profile h2 { font-family: var(--font-display); font-size: 32px; line-height: 1.1; font-weight: 500; letter-spacing: -.03em; }
         .profile .email { color: var(--text-secondary); font-size: .9rem; margin-top: 2px; }
         .profile .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 
@@ -17,21 +17,21 @@
         .list .meta { font-size: .75rem; color: var(--text-muted); margin-top: 2px; }
         .list .right { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
         .progress { width: 80px; height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
-        .progress span { display: block; height: 100%; background: var(--accent); }
+        .progress span { display: block; height: 100%; background: var(--fire); }
         .empty { color: var(--text-muted); font-size: .85rem; padding: 8px 0; }
         dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; font-size: .85rem; }
         dl.facts dt { color: var(--text-muted); }
         .manage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
-        .manage-box { border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 14px; background: var(--surface-2); }
-        .manage-box.danger-zone { border-color: rgba(248,113,113,.3); }
+        .manage-box { border: 1px solid var(--hairline); border-radius: 16px; padding: 16px; background: rgba(246, 239, 230, .03); }
+        .manage-box.danger-zone { border-color: rgba(255, 107, 107, .3); }
         .manage-title { font-weight: 600; font-size: .88rem; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; }
-        .manage-title i { color: var(--accent-2); }
+        .manage-title i { color: var(--text-3); }
 {% endblock %}
 
 {% block content %}
     <div class="page-header">
-        <a href="{% url 'Manager:admin_leaderboard' %}" class="btn"><i class="fas fa-arrow-left"></i> Back to Admin Leaderboard</a>
-        <a href="{% url 'admin:Manager_customuser_change' member.pk %}" class="btn"><i class="fas fa-cog"></i> Edit in Django Admin</a>
+        <a href="{% url 'Manager:admin_leaderboard' %}" class="btn"><i class="fas fa-arrow-left"></i> All users</a>
+        <a href="{% url 'admin:Manager_customuser_change' member.pk %}" class="btn"><i class="fas fa-cog"></i> Edit in Django admin</a>
     </div>
 
     <!-- Profile -->

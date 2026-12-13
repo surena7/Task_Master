@@ -9,29 +9,29 @@ body.auth {
     padding: 9vh 16px 40px;
 }
 
-.auth-container { width: 100%; max-width: 400px; }
+.auth-container { width: 100%; max-width: 420px; }
 
 .auth-header { display: flex; justify-content: center; margin-bottom: 24px; }
-.auth-header .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; font-size: 16px; }
+.auth-header .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; font-size: 16px; }
 .auth-header .logo:hover { text-decoration: none; }
 
-.auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 28px; }
-.auth-card h1 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
-.auth-card .subtitle { color: var(--text-3); margin: 4px 0 22px; }
+.auth-card { background: rgba(21, 17, 14, .82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--hairline-strong); border-radius: var(--radius-xl); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .8); padding: 32px; }
+.auth-card h1 { font-size: 32px; line-height: 1.1; }
+.auth-card .subtitle { color: var(--text-2); margin: 8px 0 24px; }
 
 .auth-form .form-group { margin-bottom: 16px; }
-.auth-form label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text); }
+.auth-form label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text-2); }
 .label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .label-row a { font-size: 12.5px; }
 
 /* Input with an icon on the left (and maybe a show/hide button on the right) */
 .input-wrap { position: relative; }
-.input-wrap > i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); font-size: 13px; pointer-events: none; }
-.input-wrap input { width: 100%; height: 40px; padding-left: 36px; font-size: 14px; }
+.input-wrap > i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-3); font-size: 13px; pointer-events: none; }
+.input-wrap input { width: 100%; height: 44px; padding-left: 40px; font-size: 14px; }
 .input-wrap .toggle-password + input, .input-wrap input:has(+ .toggle-password) { padding-right: 40px; }
 .toggle-password {
     position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-    width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: transparent;
+    width: 36px; height: 36px; border: 0; border-radius: 999px; background: transparent;
     color: var(--text-3); cursor: pointer; display: grid; place-items: center;
 }
 .toggle-password:hover { color: var(--text); background: var(--surface-2); }
@@ -48,18 +48,19 @@ body.auth {
 .field-errors { color: var(--danger); font-size: 12.5px; margin-top: 6px; line-height: 1.4; }
 
 .btn-submit {
-    width: 100%; height: 40px; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px;
-    border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--on-accent);
-    font: 500 14px var(--font); cursor: pointer; transition: background-color .12s;
+    width: 100%; height: 46px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent);
+    font: 500 15px var(--font); cursor: pointer; transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
-.btn-submit:hover { background: var(--accent-hover); text-decoration: none; }
+.btn-submit:hover { background: var(--accent-hover); text-decoration: none; transform: translateY(-1px); }
+.btn-submit:active { transform: scale(.98); }
 .btn-submit:focus-visible { outline: none; box-shadow: var(--ring); }
 a.btn-submit { color: var(--on-accent); }
 
 .auth-footer { text-align: center; margin-top: 18px; font-size: 13.5px; color: var(--text-3); }
 
 /* Password rules on the sign-up page */
-.password-requirements { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
+.password-requirements { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(246, 239, 230, .04); border: 1px solid var(--hairline); }
 .requirements-title { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; }
 .password-requirements ul { list-style: none; display: grid; gap: 3px; }
 .password-requirements li { font-size: 12.5px; color: var(--text-3); display: flex; align-items: center; gap: 8px; transition: color .15s; }
@@ -69,7 +70,7 @@ a.btn-submit { color: var(--on-accent); }
 
 /* Password strength bars (signup.js), if present */
 .password-strength { display: flex; gap: 4px; margin-top: 8px; }
-.password-strength .bar { flex: 1; height: 3px; border-radius: 3px; background: var(--surface-3); }
+.password-strength .bar { flex: 1; height: 3px; border-radius: 3px; background: rgba(246, 239, 230, .1); }
 .password-strength .bar.active.weak { background: var(--danger); }
 .password-strength .bar.active.medium { background: var(--warning); }
 .password-strength .bar.active.strong { background: var(--success); }
@@ -84,5 +85,15 @@ a.btn-submit { color: var(--on-accent); }
 
 @media (max-width: 480px) {
     body.auth { padding-top: 32px; }
-    .auth-card { padding: 22px 18px; }
+    .auth-card { padding: 24px 20px; }
+    .auth-card h1 { font-size: 28px; }
 }
+
+/* Reset pages with an icon: icon on top, heading and text centred under it */
+.auth-card:has(.reset-icon) { display: flex; flex-direction: column; text-align: center; }
+.auth-card:has(.reset-icon) > h1 { order: 1; }
+.auth-card:has(.reset-icon) > .auth-form { display: contents; }
+.auth-card:has(.reset-icon) .reset-center { display: contents; }
+.auth-card:has(.reset-icon) .reset-icon { order: 0; margin: 0 auto 18px; }
+.auth-card:has(.reset-icon) .reset-center > :not(.reset-icon) { order: 2; }
+.auth-card:has(.reset-icon) .reset-intro { margin-top: 12px; }

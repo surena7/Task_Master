@@ -2,33 +2,55 @@
 {% load static streak_tags static_version %}
 
 {% block title %}Tasks · TaskMaster{% endblock %}
+{% block body_attrs %} class="dsh"{% endblock %}
 
 {% block extra_head %}
+    <link rel="stylesheet" href="{% static_v 'Manager/css/dashboard-ledger.css' %}" />
     <script src="{% static_v 'Manager/js/task-timer.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
-{% with me=request.user streak=request.user.streak date_view=request.GET.date_filter|default:"all" %}
+{% with me=request.user streak=request.user.streak date_view=request.GET.date_filter|default:"all" sort_by=request.GET.sort|default:"due_date" %}
+{% now "Ymd" as today_key %}
 
-<!-- Header -->
-<header class="dash-head">
-    <div>
+<!-- Header: the page name and the day, then four figures -->
+<header class="d-head">
+    <div class="d-title">
         <h1>Tasks</h1>
-        <p class="sub">
-            <span>{% now "l, F j" %}</span>
-            {% if overdue_tasks %}<span class="sep">·</span><a href="?date_filter=overdue" class="warn">{{ overdue_tasks }} overdue</a>{% endif %}
-            <span class="sep">·</span>
-            <a href="{% url 'Manager:profile' %}" class="streak-mini" title="Your daily streak">{% streak_flame streak size="sm" at_risk=me.streak_at_risk %} {{ streak }} day{{ streak|pluralize }}</a>
-        </p>
+        <p class="d-date">{% now "l, F j" %}</p>
     </div>
-    <div class="actions" style="display:flex;gap:8px;">
+    <div class="d-actions">
         <a href="?tour=start" class="btn btn-ghost" title="Take a guided tour of TaskMaster"><i class="fas fa-circle-question"></i> Tour</a>
         <a href="?show_form=1" class="btn btn-primary" data-tour="new-task"><i class="fas fa-plus"></i> New task</a>
     </div>
 </header>
 
+<div class="d-stats">
+    <a href="{% url 'Manager:profile' %}" class="d-stat d-stat-streak" data-tour="streak" title="Your daily streak">
+        <span class="d-stat-label">Daily streak</span>
+        <span class="d-stat-fig"><span class="num">{{ streak }}</span> day{{ streak|pluralize }}</span>
+        <span class="d-stat-note">{% if not streak %}Complete a task to start one{% elif me.streak_at_risk %}<span class="d-warn-text">Complete a task today to keep it</span>{% else %}{{ streak|flame_stage_name }}, best {{ me.longest_streak }}{% endif %}</span>
+        <span class="d-stat-flame">{% streak_flame streak size="lg" at_risk=me.streak_at_risk %}</span>
+    </a>
+    <div class="d-stat">
+        <span class="d-stat-label">Open</span>
+        <span class="d-stat-fig num">{{ pending_tasks }}</span>
+        <span class="d-stat-note">of {{ total_tasks }} task{{ total_tasks|pluralize }}</span>
+    </div>
+    <a href="?date_filter=overdue" class="d-stat{% if overdue_tasks %} is-warn{% endif %}">
+        <span class="d-stat-label">Overdue</span>
+        <span class="d-stat-fig num">{{ overdue_tasks }}</span>
+        <span class="d-stat-note">{% if overdue_tasks %}Need attention{% else %}All on track{% endif %}</span>
+    </a>
+    <div class="d-stat">
+        <span class="d-stat-label">Completed</span>
+        <span class="d-stat-fig num">{{ completed_tasks }}</span>
+        <span class="d-stat-note">{{ me.scores }} points so far</span>
+    </div>
+</div>
+
 <!-- Ask to turn on device reminders (shown by push.js only when this device can and isn't set up yet) -->
-<div class="notice info" data-push-prompt hidden>
+<div class="d-notice is-info" data-push-prompt hidden>
     <i class="fas fa-bell"></i>
     <span data-push-text>Get task reminders as notifications on this device, even when TaskMaster isn't open.</span>
     <button type="button" data-push-enable class="btn btn-sm btn-primary push-prompt-btn">Turn on</button>
@@ -37,70 +59,42 @@
 
 <!-- Announcements from the admins -->
 {% for ann in announcements %}
-<div class="notice {% if ann.level == 'warning' %}warning{% elif ann.level == 'success' %}success{% else %}info{% endif %}" role="status">
+<div class="d-notice is-{% if ann.level == 'warning' %}warning{% elif ann.level == 'success' %}success{% else %}info{% endif %}" role="status">
     <i class="fas {% if ann.level == 'warning' %}fa-triangle-exclamation{% elif ann.level == 'success' %}fa-circle-check{% else %}fa-bullhorn{% endif %}"></i>
     <span>{{ ann.message }}</span>
 </div>
 {% endfor %}
 
-<!-- Stats -->
-<div class="stats-grid">
-    <div class="stat" data-tour="streak">
-        <div class="label">{% streak_flame streak size="sm" at_risk=me.streak_at_risk %} Daily streak</div>
-        <div class="value">{{ streak }} <small>day{{ streak|pluralize }}</small></div>
-        <div class="hint">
-            {% if not streak %}Complete a task to start one
-            {% elif me.streak_at_risk %}<span style="color:var(--warning);">Complete a task today to keep it</span>
-            {% else %}{{ streak|flame_stage_name }} · best {{ me.longest_streak }}{% endif %}
-        </div>
-    </div>
-    <div class="stat">
-        <div class="label">Open</div>
-        <div class="value">{{ pending_tasks }}</div>
-        <div class="hint">of {{ total_tasks }} task{{ total_tasks|pluralize }}</div>
-    </div>
-    <div class="stat">
-        <div class="label">Overdue</div>
-        <div class="value{% if overdue_tasks %} warn{% endif %}">{{ overdue_tasks }}</div>
-        <div class="hint">{% if overdue_tasks %}need attention{% else %}all on track{% endif %}</div>
-    </div>
-    <div class="stat">
-        <div class="label">Completed</div>
-        <div class="value">{{ completed_tasks }}</div>
-        <div class="hint">{{ me.scores }} points so far</div>
-    </div>
-</div>
+<div class="d-layout">
 
-<div class="layout-2">
-
-    <!-- ====== Task list ====== -->
-    <section class="card flush" data-tour="tasks">
-        <form method="get" action="{% url 'Manager:dashboard' %}" class="list-filters" data-tour="filters">
-            <nav class="quick-views" aria-label="Show tasks due">
-                <a href="{% url 'Manager:dashboard' %}" class="{% if date_view == 'all' %}on{% endif %}">All</a>
-                <a href="?date_filter=today" class="{% if date_view == 'today' %}on{% endif %}">Today</a>
-                <a href="?date_filter=tomorrow" class="{% if date_view == 'tomorrow' %}on{% endif %}">Tomorrow</a>
-                <a href="?date_filter=this+week" class="{% if date_view == 'this week' %}on{% endif %}">This week</a>
-                <a href="?date_filter=overdue" class="{% if date_view == 'overdue' %}on{% endif %}">Overdue</a>
+    <!-- ====== The day ledger: tasks under the day they are due ====== -->
+    <section class="d-list" data-tour="tasks" aria-label="Your tasks">
+        <form method="get" action="{% url 'Manager:dashboard' %}" class="list-filters d-bar" data-tour="filters">
+            <nav class="d-views" aria-label="Show tasks due">
+                <a href="{% url 'Manager:dashboard' %}" class="{% if date_view == 'all' %}on{% endif %}"{% if date_view == 'all' %} aria-current="page"{% endif %}>All</a>
+                <a href="?date_filter=today" class="{% if date_view == 'today' %}on{% endif %}"{% if date_view == 'today' %} aria-current="page"{% endif %}>Today</a>
+                <a href="?date_filter=tomorrow" class="{% if date_view == 'tomorrow' %}on{% endif %}"{% if date_view == 'tomorrow' %} aria-current="page"{% endif %}>Tomorrow</a>
+                <a href="?date_filter=this+week" class="{% if date_view == 'this week' %}on{% endif %}"{% if date_view == 'this week' %} aria-current="page"{% endif %}>This week</a>
+                <a href="?date_filter=overdue" class="{% if date_view == 'overdue' %}on{% endif %}"{% if date_view == 'overdue' %} aria-current="page"{% endif %}>Overdue</a>
             </nav>
-            <div class="toolbar">
-                <div class="search">
-                    <i class="fas fa-magnifying-glass"></i>
+            <div class="d-tools">
+                <div class="d-search">
+                    <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
                     {{ form.q }}
                 </div>
                 {{ form.sort }}
-                <button type="button" class="btn toggle-filters{% if request.GET.priority_filter or request.GET.tag_filter or request.GET.reminder_filter or request.GET.status_filter %} on{% endif %}"
+                <button type="button" class="btn d-filter-btn{% if request.GET.priority_filter or request.GET.tag_filter or request.GET.reminder_filter or request.GET.status_filter %} on{% endif %}"
                         aria-controls="filterPanel" aria-expanded="false" data-filter-toggle>
                     <i class="fas fa-sliders"></i> Filters
                 </button>
             </div>
-            <div class="filter-panel" id="filterPanel" {% if not request.GET.priority_filter and not request.GET.tag_filter and not request.GET.reminder_filter and not request.GET.status_filter %}hidden{% endif %}>
+            <div class="d-filters" id="filterPanel" {% if not request.GET.priority_filter and not request.GET.tag_filter and not request.GET.reminder_filter and not request.GET.status_filter %}hidden{% endif %}>
                 {{ form.date_filter }}
                 {{ form.priority_filter }}
                 {{ form.tag_filter }}
                 {{ form.reminder_filter }}
                 {{ form.status_filter }}
-                <div class="filter-actions">
+                <div class="d-filter-actions">
                     <button type="submit" class="btn btn-primary">Apply</button>
                     <a href="{% url 'Manager:dashboard' %}" class="btn btn-ghost">Clear</a>
                 </div>
@@ -108,8 +102,13 @@
         </form>
 
         {% if tasks %}
-        <ul class="task-list">
+        <ul class="task-list d-ledger">
             {% for task in tasks %}
+            {% if sort_by == "due_date" and not task.depth %}{% ifchanged task.due_date|date:"Ymd" %}
+            <li class="d-day">
+                <h2>{% if task.due_date|date:"Ymd" == today_key %}Today{% else %}{{ task.due_date|date:"l, F j" }}{% endif %}</h2>
+            </li>
+            {% endifchanged %}{% endif %}
             <li class="task-row p{{ task.priority }}{% if task.finished %} done{% endif %}{% if task.parent_task_id %} is-subtask{% endif %}{% if task.timer_running %} timing{% endif %}" style="--depth: {{ task.depth|default:0 }};">
                 <form method="post" action="{% url 'Manager:complete_task' task.pk %}" class="check-form">
                     {% csrf_token %}
@@ -118,40 +117,38 @@
                             aria-label="{% if task.finished %}Completed{% else %}Mark {{ task.title }} as done{% endif %}"><i class="fas fa-check"></i></button>
                 </form>
 
-                <div class="task-main">
+                <div class="d-task">
                     <a href="{% url 'Manager:task_detail' task.id %}" class="task-title">{{ task.title }}</a>
-                    <div class="task-meta">
-                        {% if task.finished %}
-                            <span><i class="far fa-calendar"></i> {{ task.due_date|date:"D, M j · g:i A" }}</span>
-                        {% elif task.due_date < now %}
-                            <span class="overdue" title="Overdue"><i class="far fa-calendar"></i> Overdue · {{ task.due_date|date:"D, M j · g:i A" }}</span>
-                        {% else %}
-                            <span><i class="far fa-calendar"></i> {{ task.due_date|date:"D, M j · g:i A" }}</span>
+                    <div class="d-meta">
+                        {% if not task.finished and task.due_date < now %}
+                            <span class="d-overdue">Overdue</span>
                         {% endif %}
+                        <span class="d-when"><i class="far fa-clock" aria-hidden="true"></i>
+                            {% if sort_by == "due_date" and not task.depth %}{{ task.due_date|date:"g:i A" }}{% else %}{{ task.due_date|date:"D, M j, g:i A" }}{% endif %}</span>
 
                         {% if task.priority == "5" or task.priority == "4" or task.priority == "2" %}
-                            <span class="flag-{{ task.priority }}" title="{{ task.get_priority_display }}"><i class="fas fa-flag"></i>
+                            <span class="d-prio d-prio-{{ task.priority }}" title="{{ task.get_priority_display }}"><i class="fas fa-flag" aria-hidden="true"></i>
                                 {% if task.priority == "5" %}Top priority{% elif task.priority == "4" %}Important{% else %}Urgent{% endif %}</span>
                         {% endif %}
 
                         {% if task.parent_task %}
                             {% if task.depth %}
-                            <span title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-turn-up fa-rotate-90"></i> Subtask</span>
+                            <span title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-turn-up fa-rotate-90" aria-hidden="true"></i> Subtask</span>
                             {% else %}
-                            <span title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-turn-up fa-rotate-90"></i> Subtask of {{ task.parent_task.title|truncatechars:24 }}</span>
+                            <span title="Subtask of {{ task.parent_task.title }}"><i class="fas fa-turn-up fa-rotate-90" aria-hidden="true"></i> Subtask of {{ task.parent_task.title|truncatechars:24 }}</span>
                             {% endif %}
                         {% endif %}
 
                         {% if task.sub_total %}
-                            <span title="Subtasks done"><i class="fas fa-list-ul"></i> {{ task.sub_done }}/{{ task.sub_total }}</span>
+                            <span title="Subtasks done"><i class="fas fa-list-ul" aria-hidden="true"></i> {{ task.sub_done }}/{{ task.sub_total }}</span>
                         {% endif %}
 
                         {% if task.recurring_series %}
-                            <span title="Repeats {{ task.recurring_series.get_repeat_cycle_display|lower }}"><i class="fas fa-rotate"></i> {{ task.recurring_series.get_repeat_cycle_display }}</span>
+                            <span title="Repeats {{ task.recurring_series.get_repeat_cycle_display|lower }}"><i class="fas fa-rotate" aria-hidden="true"></i> {{ task.recurring_series.get_repeat_cycle_display }}</span>
                         {% endif %}
 
                         {% if task.reminder_at and not task.finished %}
-                            <span title="Reminder: {{ task.reminder_description }}"><i class="far fa-bell"></i></span>
+                            <span title="Reminder: {{ task.reminder_description }}"><i class="far fa-bell" aria-hidden="true"></i><span class="visually-hidden">Reminder set</span></span>
                         {% endif %}
 
                         {% if task.estimated_minutes or task.spent_minutes or task.timer_running %}
@@ -164,19 +161,19 @@
                                         data-started="{% if task.timer_started_at %}{{ task.timer_started_at|date:'c' }}{% endif %}"
                                         data-spent="{{ task.spent_minutes }}" data-estimate="{{ task.estimated_minutes|default:'' }}"
                                         title="{% if task.timer_running %}Stopwatch running. Click to stop and save the time{% elif task.finished %}Time spent / estimated time{% else %}Click to start the stopwatch{% endif %}">
-                                    <i class="{% if task.timer_running %}fas fa-stop{% else %}far fa-clock{% endif %}"></i>
+                                    <i class="{% if task.timer_running %}fas fa-stop{% else %}fas fa-stopwatch{% endif %}"></i>
                                     <span class="timer-text">{{ task.spent_display }}{% if task.estimated_minutes %} / {{ task.estimated_display }}{% endif %}</span>
                                 </button>
                             </form>
                         {% endif %}
 
                         {% for tag in task.tags.all %}
-                            <span class="chip"><span class="dot" style="background:{{ tag.color }};"></span>{{ tag.name }}</span>
+                            <span class="d-tag" style="--tag: {{ tag.color }};">{{ tag.name }}</span>
                         {% endfor %}
                     </div>
                 </div>
 
-                <div class="task-actions">
+                <div class="task-actions d-row-actions">
                     {% if not task.finished and not task.estimated_minutes and not task.spent_minutes and not task.timer_running %}
                     <form method="post" action="{% url 'Manager:task_timer' task.pk %}">
                         {% csrf_token %}
@@ -185,11 +182,11 @@
                     </form>
                     {% endif %}
                     {% if task.recurring_series_id %}
-                        <a href="{% url 'Manager:recurring_edit' task.recurring_series_id %}" class="icon-btn on" title="Edit repeat schedule"><i class="fas fa-rotate"></i></a>
+                        <a href="{% url 'Manager:recurring_edit' task.recurring_series_id %}" class="icon-btn on" title="Edit repeat schedule" aria-label="Edit repeat schedule"><i class="fas fa-rotate"></i></a>
                     {% elif not task.finished %}
-                        <a href="{% url 'Manager:recurring_create' task.pk %}" class="icon-btn" title="Make recurring"><i class="fas fa-rotate"></i></a>
+                        <a href="{% url 'Manager:recurring_create' task.pk %}" class="icon-btn" title="Make recurring" aria-label="Make recurring"><i class="fas fa-rotate"></i></a>
                     {% endif %}
-                    <a href="?edit={{ task.pk }}" class="icon-btn" title="Edit"><i class="fas fa-pen"></i></a>
+                    <a href="?edit={{ task.pk }}" class="icon-btn" title="Edit" aria-label="Edit"><i class="fas fa-pen"></i></a>
                     <form method="post" action="{% url 'Manager:task_delete' task.pk %}" data-confirm-title="Delete this task?" data-confirm-item="{{ task.title }}" data-confirm="{% if task.sub_total %}Its subtasks are kept as normal tasks. {% endif %}{% if task.recurring_series_id %}The repeat schedule is kept, so it still comes back on its next day. {% endif %}This can't be undone.">
                         {% csrf_token %}
                         <button type="submit" class="icon-btn danger" title="Delete" aria-label="Delete"><i class="fas fa-trash-can"></i></button>
@@ -199,15 +196,13 @@
             {% endfor %}
         </ul>
         {% else %}
-        <div class="empty-state">
+        <div class="d-empty">
             {% if filtering %}
-                <i class="fas fa-magnifying-glass"></i>
-                <strong>Nothing found</strong>
+                <h2>Nothing found</h2>
                 <p>No tasks match your search or filters.</p>
                 <a href="{% url 'Manager:dashboard' %}" class="btn">Show all tasks</a>
             {% else %}
-                <i class="far fa-circle-check"></i>
-                <strong>No tasks yet</strong>
+                <h2>No tasks yet</h2>
                 <p>Add your first task to get started.</p>
                 <a href="?show_form=1" class="btn btn-primary"><i class="fas fa-plus"></i> New task</a>
             {% endif %}
@@ -215,92 +210,85 @@
         {% endif %}
 
         {% if tasks %}
-        <div class="list-foot">
-            <a href="?show_form=1" class="add-row"><i class="fas fa-plus"></i> Add task</a>
-            <span class="muted" style="float:right;font-size:12.5px;">{{ tasks|length }} task{{ tasks|length|pluralize }}{% if filtering %} found{% endif %}</span>
+        <div class="d-foot">
+            <a href="?show_form=1" class="d-add"><i class="fas fa-plus"></i> Add task</a>
+            <span class="num">{{ tasks|length }} task{{ tasks|length|pluralize }}{% if filtering %} found{% endif %}</span>
         </div>
         {% endif %}
     </section>
 
     <!-- ====== Side column ====== -->
-    <aside class="stack">
+    <aside class="d-aside">
         <!-- Goals -->
-        <div class="panel">
-            <div class="panel-head">
-                <h2>Goals</h2>
+        <section class="d-sec" aria-labelledby="goalsHead">
+            <div class="d-sec-head">
+                <h2 id="goalsHead">Goals</h2>
                 <a href="{% url 'Manager:goallist' %}">View all</a>
             </div>
-            <div class="panel-body">
-                {% for goal in goals|slice:":5" %}
-                <a href="{% url 'Manager:goal_update' goal.pk %}" class="goal-mini" style="text-decoration:none;">
-                    <span class="title">{{ goal.title }}</span>
-                    <span class="pct">{{ goal.progress_percentage }}%</span>
-                    <span class="progress{% if goal.progress_percentage >= 100 %} ok{% endif %}"><span style="width:{{ goal.progress_percentage }}%;"></span></span>
-                </a>
-                {% empty %}
-                <p class="note" style="margin-top:0;">No goals yet. <a href="{% url 'Manager:goal_create' %}">Add one</a></p>
-                {% endfor %}
-            </div>
-        </div>
+            {% for goal in goals|slice:":5" %}
+            <a href="{% url 'Manager:goal_update' goal.pk %}" class="d-goal">
+                <span class="d-goal-title">{{ goal.title }}</span>
+                <span class="num">{{ goal.progress_percentage }}%</span>
+                <span class="d-progress{% if goal.progress_percentage >= 100 %} is-done{% endif %}" aria-hidden="true"><span style="--pct: {{ goal.progress_percentage }}%;"></span></span>
+            </a>
+            {% empty %}
+            <p class="d-note">No goals yet. <a href="{% url 'Manager:goal_create' %}">Add one</a></p>
+            {% endfor %}
+        </section>
 
         <!-- Recurring -->
-        <div class="panel" data-tour="recurring">
-            <div class="panel-head">
-                <h2>Repeating</h2>
-                <span class="muted" style="font-size:12.5px;">{{ recurring_tasks|length }}</span>
+        <section class="d-sec" data-tour="recurring" aria-labelledby="repeatHead">
+            <div class="d-sec-head">
+                <h2 id="repeatHead">Repeating</h2>
+                <span class="num">{{ recurring_tasks|length }}</span>
             </div>
-            <div class="panel-body">
-                {% if recurring_tasks %}
-                <ul class="rows">
-                    {% for rec in recurring_tasks %}
-                    <li>
-                        <div class="grow">
-                            <a href="{% url 'Manager:recurring_edit' rec.pk %}" class="title" style="display:block;color:var(--text);" title="Edit repeat schedule">{{ rec.title }}</a>
-                            <div class="meta">
-                                {% if rec.custom_repeat_cycle > 1 %}Every {{ rec.custom_repeat_cycle }} · {% endif %}{{ rec.get_repeat_cycle_display }}
-                                · {% if not rec.is_active %}Paused{% elif rec.next_occurrence %}next {{ rec.next_occurrence|date:"M j" }}{% else %}Ended{% endif %}
-                            </div>
+            {% if recurring_tasks %}
+            <ul class="d-rows">
+                {% for rec in recurring_tasks %}
+                <li>
+                    <div class="d-grow">
+                        <a href="{% url 'Manager:recurring_edit' rec.pk %}" class="d-row-title" title="Edit repeat schedule">{{ rec.title }}</a>
+                        <div class="d-row-meta">
+                            {% if rec.custom_repeat_cycle > 1 %}Every {{ rec.custom_repeat_cycle }}, {{ rec.get_repeat_cycle_display|lower }}{% else %}{{ rec.get_repeat_cycle_display }}{% endif %},
+                            {% if not rec.is_active %}paused{% elif rec.next_occurrence %}next {{ rec.next_occurrence|date:"M j" }}{% else %}ended{% endif %}
                         </div>
-                        <form method="post" action="{% url 'Manager:recurring_delete' rec.pk %}" style="display:inline-flex;"
-                              data-confirm-title="Stop repeating?" data-confirm-item="{{ rec.title }}" data-confirm-ok="Stop repeating" data-confirm="The task won't come back any more. Tasks already on your list are kept.">
-                            {% csrf_token %}
-                            <button type="submit" class="icon-btn danger" title="Delete repeat schedule" aria-label="Delete repeat schedule"><i class="fas fa-xmark"></i></button>
-                        </form>
-                    </li>
-                    {% endfor %}
-                </ul>
-                {% else %}
-                <p class="note" style="margin-top:0;">Use <i class="fas fa-rotate"></i> on a task to make it repeat on a schedule.</p>
-                {% endif %}
-            </div>
-        </div>
+                    </div>
+                    <form method="post" action="{% url 'Manager:recurring_delete' rec.pk %}"
+                          data-confirm-title="Stop repeating?" data-confirm-item="{{ rec.title }}" data-confirm-ok="Stop repeating" data-confirm="The task won't come back any more. Tasks already on your list are kept.">
+                        {% csrf_token %}
+                        <button type="submit" class="icon-btn danger" title="Delete repeat schedule" aria-label="Delete repeat schedule"><i class="fas fa-xmark"></i></button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="d-note">Use <i class="fas fa-rotate" aria-label="the repeat button"></i> on a task to make it repeat on a schedule.</p>
+            {% endif %}
+        </section>
 
         <!-- Tags -->
-        <div class="panel">
-            <div class="panel-head">
-                <h2>Tags</h2>
+        <section class="d-sec" aria-labelledby="tagsHead">
+            <div class="d-sec-head">
+                <h2 id="tagsHead">Tags</h2>
                 <a href="?show_tag_form=1">Add tag</a>
             </div>
-            <div class="panel-body">
-                {% if tags %}
-                <div class="tag-cloud">
-                    {% for tag in tags %}
-                    <span class="tag-pill">
-                        <span class="dot" style="background:{{ tag.color }};"></span>
-                        <a href="?tag_filter={{ tag.pk }}" style="color:inherit;">{{ tag.name }}</a>
-                        <form method="post" action="{% url 'Manager:tag_delete' tag.pk %}"
-                              data-confirm-title="Delete this tag?" data-confirm-item="#{{ tag.name }}" data-confirm="The tag is removed from all your tasks and goals. The tasks themselves are kept.">
-                            {% csrf_token %}
-                            <button type="submit" title="Delete tag" aria-label="Delete tag {{ tag.name }}"><i class="fas fa-xmark"></i></button>
-                        </form>
-                    </span>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <p class="note" style="margin-top:0;">Tags group related tasks, like Work or Home.</p>
-                {% endif %}
+            {% if tags %}
+            <div class="d-tags">
+                {% for tag in tags %}
+                <span class="d-tag-pill" style="--tag: {{ tag.color }};">
+                    <a href="?tag_filter={{ tag.pk }}">{{ tag.name }}</a>
+                    <form method="post" action="{% url 'Manager:tag_delete' tag.pk %}"
+                          data-confirm-title="Delete this tag?" data-confirm-item="#{{ tag.name }}" data-confirm="The tag is removed from all your tasks and goals. The tasks themselves are kept.">
+                        {% csrf_token %}
+                        <button type="submit" title="Delete tag" aria-label="Delete tag {{ tag.name }}"><i class="fas fa-xmark"></i></button>
+                    </form>
+                </span>
+                {% endfor %}
             </div>
-        </div>
+            {% else %}
+            <p class="d-note">Tags group related tasks, like Work or Home.</p>
+            {% endif %}
+        </section>
     </aside>
 </div>
 
@@ -362,9 +350,9 @@
         <form method="post" action="{% url 'Manager:add_tag' %}">
             {% csrf_token %}
             <div class="modal-body">
-                <div style="display:flex;gap:10px;align-items:flex-end;">
+                <div class="d-tag-form">
                     {% for field in tag_form %}
-                    <div class="form-group" style="{% if field.name == 'name' %}flex:1;{% endif %}">
+                    <div class="form-group{% if field.name == 'name' %} d-grow{% endif %}">
                         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                         {{ field }}
                         {% if field.errors %}<ul class="errorlist">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}

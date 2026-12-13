@@ -1,24 +1,27 @@
 <!DOCTYPE html>
 {% load static %}{% load static_version %}
-<html lang="en">
+<html lang="en" data-type="software">
 <head>
     <meta charset="UTF-8" />
     {# Run before any stylesheet, so a slow external stylesheet never blocks the page #}
     <script src="{% static_v 'Manager/js/timezone.js' %}"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{% block title %}{% endblock title %}</title>
-    <meta name="theme-color" content="#14110e" />
+    <meta name="theme-color" content="#0e0b09" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
 
 {% include "Manager/_fonts.html" %}
     {% icons_css %}
     <link rel="stylesheet" href="{% static_v 'Manager/css/ui.css' %}" />
-    <link rel="stylesheet" href="{% static_v 'Manager/css/dark-controls.css' %}" />
-    <link rel="stylesheet" href="{% static_v 'web/css/base.css' %}">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..600&display=swap" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="{% static_v 'web/css/home.css' %}">
     <link rel="icon" type="image/png" sizes="32x32" href="{% static_v 'Manager/img/favicon-32.png' %}" />
     <link rel="icon" type="image/png" sizes="192x192" href="{% static_v 'Manager/img/icon-192.png' %}" />
     {% block extra_head %}{% endblock extra_head %}
 </head>
 <body class="site">
+    <a href="#main" class="skip-link">Skip to content</a>
 
     <nav class="navbar" id="navbar">
         <div class="container">
@@ -26,8 +29,13 @@
                 <span class="brand-mark"><i class="fas fa-fire-flame-curved"></i></span>
                 <span>TaskMaster</span>
             </a>
+            <div class="nav-pill" aria-label="Sections">
+                <a href="#list">The list</a>
+                <a href="#streak">Streaks</a>
+                <a href="#badges">Badges</a>
+            </div>
             <div class="nav-actions">
-                <a href="{% url 'Manager:login' %}" class="btn btn-ghost">Log in</a>
+                <a href="{% url 'Manager:login' %}" class="nav-link">Log in</a>
                 <a href="{% url 'Manager:register' %}" class="btn btn-primary">Sign up</a>
             </div>
         </div>
@@ -39,15 +47,17 @@
 
     <footer class="footer">
         <div class="container">
-            <span class="copyright">&copy; 2026 TaskMaster</span>
+            <a href="{% url 'web:home' %}" class="logo"><span class="brand-mark"><i class="fas fa-fire-flame-curved"></i></span><span>TaskMaster</span></a>
             <div class="footer-links">
                 <a href="{% url 'Manager:login' %}">Log in</a>
                 <a href="{% url 'Manager:register' %}">Create a free account</a>
             </div>
+            <span class="copyright">&copy; 2026 TaskMaster</span>
         </div>
     </footer>
 
     <script src="{% static_v 'web/js/base.js' %}"></script>
+    <script src="{% static_v 'web/js/fire.js' %}"></script>
 
 </body>
 </html>

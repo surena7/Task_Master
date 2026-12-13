@@ -136,3 +136,9 @@
 @media (prefers-reduced-motion: reduce) {
     .dtp-pop, .dtp-hand-group, .dtp-backdrop { transition: none !important; }
 }
+
+/* Match the app: pill buttons, softer panel corners */
+.dtp-pop { border-radius: var(--radius-xl, 22px); border-color: var(--hairline-strong, #cfd4dc); }
+.dtp-btn, .dtp-tabs button, .dtp-chip, .dtp-ampm button { border-radius: 999px; }
+.dtp-trigger { border-radius: 12px; }
+@media (max-width: 640px) { .dtp-pop, .dtp-pop.date-only { border-radius: 22px 22px 0 0; } }
