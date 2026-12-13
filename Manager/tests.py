@@ -2642,3 +2642,71 @@ class DemoPlayersTests(TestCase):
         call_command("seed_test_users", refresh=True, stdout=io.StringIO())
         demo.refresh_from_db()
         self.assertEqual(demo.current_streak, 15)                   # running it again the same day changes nothing
+
+
+@FAST_HASHER
+class BadInputAndPolishTests(TestCase):
+    """Odd values typed into the address bar or sent by hand never crash a page."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="odd@example.test", password="Xy!12345abc")
+        self.client.force_login(self.user)
+
+    def test_dashboard_ignores_non_numeric_ids(self):
+        for query in ("tag_filter=abc", "edit=abc", "edit=", "show_form=1&parent=abc", "tag_filter=1%27"):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(f"{reverse('Manager:dashboard')}?{query}").status_code, 200)
+
+    def test_task_post_with_bad_task_id_is_not_found_message(self):
+        response = self.client.post(reverse("Manager:dashboard"), {"task_id": "abc", "title": "x"})
+        self.assertRedirects(response, reverse("Manager:dashboard"), fetch_redirect_response=False)
+
+    def test_quick_add_trims_and_limits_the_title(self):
+        self.client.post(reverse("Manager:dashboard"), {"title": "   "})
+        self.assertFalse(Task.objects.filter(user=self.user).exists())     # blank: nothing created
+        self.client.post(reverse("Manager:dashboard"), {"title": "  " + "x" * 300})
+        self.assertEqual(Task.objects.get(user=self.user).title, "x" * 100)
+
+    def test_push_endpoints_reject_non_object_json(self):
+        with override_settings(VAPID_PUBLIC_KEY="pub", VAPID_PRIVATE_KEY="priv"):
+            for body in ("[]", '"text"', '{"endpoint": 5, "keys": []}'):
+                with self.subTest(body=body):
+                    r = self.client.post(reverse("Manager:push_subscribe"), body, content_type="application/json")
+                    self.assertEqual(r.status_code, 400)
+        r = self.client.post(reverse("Manager:push_unsubscribe"), "[]", content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+
+    def test_signup_shows_password_rule_errors_once(self):
+        self.client.logout()
+        r = self.client.post(reverse("Manager:register"),
+                             {"email": "new@example.test", "password1": "short", "password2": "short"})
+        form = r.context["form"]
+        self.assertTrue(form.errors.get("password1"))
+        self.assertNotIn("password2", form.errors)    # the rules are listed under Password only
+
+    def test_signup_still_checks_mismatch(self):
+        self.client.logout()
+        r = self.client.post(reverse("Manager:register"),
+                             {"email": "new@example.test", "password1": "Good!Pass123", "password2": "Good!Pass124"})
+        self.assertIn("password2", r.context["form"].errors)
+
+    def test_login_greets_by_name_not_email(self):
+        self.client.logout()
+        CustomUser.objects.filter(pk=self.user.pk).update(first_name="Odile")
+        r = self.client.post(reverse("Manager:login"), {"username": "odd@example.test", "password": "Xy!12345abc"},
+                             follow=True)
+        text = " ".join(str(m) for m in r.context["messages"])
+        self.assertIn("Welcome back to TaskMaster, Odile!", text)
+        self.assertNotIn("odd@example.test", text)
+
+    def test_ctrl_hint_is_marked_pointer_only(self):
+        html = self.client.get(f"{reverse('Manager:dashboard')}?show_form=1").content.decode()
+        self.assertIn('field-help pointer-only">Hold Ctrl', html)
+
+
+@override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
+class ErrorPagesTests(TestCase):
+    def test_404_page_uses_the_site_template(self):
+        r = self.client.get("/no-such-page/")
+        self.assertEqual(r.status_code, 404)
+        self.assertTemplateUsed(r, "404.html")

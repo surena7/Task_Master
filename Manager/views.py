@@ -117,8 +117,8 @@ class TaskListView(LoginRequiredMixin, ListView):
             queryset = queryset.filter(priority=priority_filter)
 
     
-        tag_filter = self.request.GET.get("tag_filter")
-        if tag_filter:
+        tag_filter = (self.request.GET.get("tag_filter") or "").strip()
+        if tag_filter.isdigit():   # anything else (a typo in the address) would crash the query
             queryset = queryset.filter(tags__id=tag_filter)
 
         
@@ -194,7 +194,9 @@ class TaskListView(LoginRequiredMixin, ListView):
 
         
         show_form = self.request.GET.get("show_form") == "1"
-        edit_pk = self.request.GET.get("edit")
+        edit_pk = (self.request.GET.get("edit") or "").strip()
+        if not edit_pk.isdigit():
+            edit_pk = None
 
         if hasattr(self, '_task_form'):
             context["task_form"] = self._task_form
@@ -227,17 +229,16 @@ class TaskListView(LoginRequiredMixin, ListView):
         return context
 
     def post(self, request, *args, **kwargs):
-        task_id = request.POST.get("task_id")
+        task_id = (request.POST.get("task_id") or "").strip()
 
         if task_id:
-            try:
-                task = Task.objects.get(pk=task_id, user=request.user)
-                form = TaskForm(request.POST, instance=task, user=request.user)
-            except Task.DoesNotExist:
+            task = Task.objects.filter(pk=task_id, user=request.user).first() if task_id.isdigit() else None
+            if task is None:
                 messages.error(request, "❌ Task not found!")
                 return redirect("Manager:dashboard")
+            form = TaskForm(request.POST, instance=task, user=request.user)
         else:
-            title = request.POST.get("title")
+            title = (request.POST.get("title") or "").strip()[:Task._meta.get_field("title").max_length]
             # Quick add: only a title was sent (no full form), so use sensible defaults.
             if title and "due_date" not in request.POST:
                 task = Task.objects.create(
@@ -856,8 +857,10 @@ class CustomLoginView(LoginView) :
         return reverse_lazy("Manager:dashboard")
     
     def form_valid(self , form) :
-        username = form.cleaned_data.get("username")
-        messages.success(self.request , f"Welcome back to TaskMaster, {username}!")
+        # The login field holds the email; greet the person by their name (or username) instead.
+        user = form.get_user()
+        name = user.first_name or user.username
+        messages.success(self.request , f"Welcome back to TaskMaster, {name}!")
         return super().form_valid(form)
     
     # Errors are shown on the login page itself (form.non_field_errors in the template).

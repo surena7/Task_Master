@@ -81,4 +81,12 @@ h1, h2, h3, h4, .task-title, .g-title, .title { overflow-wrap: anywhere; }
     .stat .value { font-size: 19px; }
     .task-row { padding-left: calc(12px + var(--depth, 0) * 18px); padding-right: 10px; }
     .podium-card .avatar, .podium-card.first .avatar { width: 40px; height: 40px; font-size: 15px; }
+    /* Narrow podium cards: flame under the name, and long names wrap instead of becoming "emil…" */
+    .podium-card .name { flex-direction: column; gap: 3px; font-size: 13px; }
+    .podium-card .name a { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; max-width: 100%; }
+}
+
+/* Touch screens: hints about the mouse or keyboard (e.g. "Hold Ctrl to pick more") do not apply */
+@media (hover: none) and (pointer: coarse) {
+    .pointer-only { display: none; }
 }

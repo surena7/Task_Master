@@ -39,7 +39,7 @@
         {% if form.progress_percentage.errors %}<ul class="errorlist">{% for error in form.progress_percentage.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
     </div>
 
-    {% include "Manager/_field.html" with field=form.tag help="Hold Ctrl (⌘ on a Mac) to pick more than one." %}
+    {% include "Manager/_field.html" with field=form.tag help="Hold Ctrl (⌘ on a Mac) to pick more than one." help_class="pointer-only" %}
 
     <div class="form-actions">
         <a href="{% url 'Manager:goallist' %}" class="btn">Cancel</a>

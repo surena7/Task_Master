@@ -335,7 +335,7 @@
                     </div>
                     {% endwith %}
                     {% include "Manager/_field.html" with field=task_form.reminder_date full=1 %}
-                    {% include "Manager/_field.html" with field=task_form.tags full=1 help="Hold Ctrl (⌘ on a Mac) to pick more than one." %}
+                    {% include "Manager/_field.html" with field=task_form.tags full=1 help="Hold Ctrl (⌘ on a Mac) to pick more than one." help_class="pointer-only" %}
                     {% include "Manager/_field.html" with field=task_form.start_date %}
                     {% include "Manager/_field.html" with field=task_form.estimated_minutes %}
                     {% include "Manager/_field.html" with field=task_form.parent_task full=1 %}

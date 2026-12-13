@@ -15,9 +15,10 @@ from .push import push_configured, send_to_subscription
 
 def _json_body(request):
     try:
-        return json.loads(request.body or b"{}")
+        data = json.loads(request.body or b"{}")
     except (ValueError, UnicodeDecodeError):
         return None
+    return data if isinstance(data, dict) else None   # e.g. a list would crash .get() below
 
 
 @login_required
@@ -27,8 +28,9 @@ def subscribe(request):
     if not push_configured():
         return JsonResponse({"ok": False, "error": "Notifications are not set up on this server yet."}, status=503)
     data = _json_body(request)
-    keys = (data or {}).get("keys") or {}
-    endpoint = (data or {}).get("endpoint", "")
+    keys = (data or {}).get("keys")
+    keys = keys if isinstance(keys, dict) else {}
+    endpoint = str((data or {}).get("endpoint") or "")
     if not endpoint.startswith("https://") or not keys.get("p256dh") or not keys.get("auth"):
         return HttpResponseBadRequest("Invalid subscription")
     sub, created = PushSubscription.objects.update_or_create(
@@ -49,7 +51,7 @@ def subscribe(request):
 @require_POST
 def unsubscribe(request):
     data = _json_body(request) or {}
-    deleted, _ = PushSubscription.objects.filter(user=request.user, endpoint=data.get("endpoint", "")).delete()
+    deleted, _ = PushSubscription.objects.filter(user=request.user, endpoint=str(data.get("endpoint") or "")).delete()
     return JsonResponse({"ok": True, "removed": bool(deleted)})
 
 

@@ -225,6 +225,8 @@ class GoalForm(forms.ModelForm):
             'title', 'status', 'priority', 'description',
             'tag', 'start_date', 'due_date', 'progress_percentage'
         ]
+        labels = {"start_date": "Start date", "due_date": "Due date", "tag": "Tags",
+                  "progress_percentage": "Progress"}
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Goal title...'}),
             'status': forms.Select(attrs={'class': 'form-select'}),
@@ -350,6 +352,14 @@ class CustomRegisterForm(UserCreationForm):
         temp_user = CustomUser(email=email) if email else None
         validator.validate(password, user=temp_user)
         return password
+
+    def validate_password_for_user(self, user, password_field_name="password2"):
+        # Django checks the password rules again on "Password Repeat", which showed every
+        # rule error twice. clean_password1 already checked them; only re-check (on the
+        # first field) when that passed, now that the user's details are filled in.
+        if "password1" in self.errors:
+            return
+        super().validate_password_for_user(user, password_field_name="password1")
 
     def save(self, commit=True):
         user = super().save(commit=False)

@@ -1,6 +1,6 @@
 {% extends "Manager/admin_base.html" %}
 
-{% block title %}Task Master · Control Panel{% endblock %}
+{% block title %}Control panel · TaskMaster{% endblock %}
 
 {% block extra_css %}
         .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; }
@@ -38,7 +38,7 @@
 
     <!-- Quick user search -> admin leaderboard -->
     <form method="get" action="{% url 'Manager:admin_leaderboard' %}" class="search-row">
-        <input class="field" type="search" name="q" placeholder="Find a user by username or email, then open them to manage…" aria-label="Find a user" />
+        <input class="field" type="search" name="q" placeholder="Find a user by username or email…" aria-label="Find a user" />
         <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Find</button>
     </form>
 
