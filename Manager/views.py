@@ -464,7 +464,8 @@ def complete_task(request, pk):
                 if earned > 0 and bonus > 0 :
                     messages.success(request , f"You earned 5 points for this task and a 10-point bonus for completing 3 tasks today! Tasks completed today: {today_count}.")
                 elif earned > 0 :
-                    messages.success(request , f"You earned 5 points for completing this task. You have completed {today_count} tasks today!")
+                    tasks_word = "task" if today_count == 1 else "tasks"
+                    messages.success(request , f"You earned 5 points for completing this task. You have completed {today_count} {tasks_word} today!")
                 else :
                     messages.info(request , f"You completed the task! Your daily limit is 50 points (10 tasks). After that you won't earn points for completing tasks, but you can still complete them. You have done {today_count} tasks today.")
 
@@ -818,10 +819,9 @@ class RegisterView(CreateView) :
         messages.success(self.request , f"Welcome to TaskMaster, {user.username}! Your account has been created successfully!")
         return HttpResponseRedirect(self.get_success_url())
     
-    def form_invalid(self , form) :
-        messages.error(self.request , "Please fix the issues below!")
-        return super().form_invalid(form)
-    
+    # No "Please fix the issues below" message here: the sign-up page shows each error next to
+    # its field and doesn't display messages, so it used to pop up later on the dashboard.
+
     def get_context_data(self , **kwargs) :
         context = super().get_context_data(**kwargs)
         context["title"] = "register"

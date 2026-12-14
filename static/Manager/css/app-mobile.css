@@ -90,3 +90,9 @@ h1, h2, h3, h4, .task-title, .g-title, .title { overflow-wrap: anywhere; }
 @media (hover: none) and (pointer: coarse) {
     .pointer-only { display: none; }
 }
+
+/* Phones: on the profile, the email goes on its own line instead of leaving a lone "·" at a line end */
+@media (max-width: 480px) {
+    .handle .handle-sep { display: none; }
+    .handle .handle-email { display: block; }
+}

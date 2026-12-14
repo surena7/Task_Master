@@ -162,6 +162,5 @@
             });
         }
 
-        console.log('✨ TaskMaster Signup loaded — requirements + strength meter active.');
     });
 })();

@@ -1,5 +1,5 @@
 {% extends "Manager/app_base.html" %}
-{% load streak_tags achievement_tags %}
+{% load streak_tags achievement_tags time_tags %}
 
 {% block title %}Your profile · TaskMaster{% endblock %}
 
@@ -32,7 +32,7 @@
         <span class="avatar xl">{{ me.username|slice:":2"|upper }}</span>
         <div class="who">
             <h1>{% if me.get_full_name %}{{ me.get_full_name }}{% else %}{{ me.username }}{% endif %}</h1>
-            <div class="handle">@{{ me.username }} · {{ me.email }}</div>
+            <div class="handle"><span>@{{ me.username }}</span><span class="handle-sep" aria-hidden="true"> · </span><span class="handle-email">{{ me.email }}</span></div>
             <div class="pills">
                 {% if place %}<a href="{% url 'Manager:leader-board' %}" class="pill"><i class="fas fa-trophy"></i> #{{ place }} of {{ ranked_users }}</a>{% endif %}
                 {% if me.is_superuser %}<span class="pill admin">Superuser</span>{% elif me.is_staff %}<span class="pill staff">Staff</span>{% else %}<span class="pill muted">Member</span>{% endif %}
@@ -136,7 +136,7 @@
                 <ul class="done-list">
                     {% for task in recent_done %}
                     <li><a href="{% url 'Manager:task_detail' task.pk %}">{{ task.title }}</a>
-                        <span class="when">{% if task.completed_at %}{{ task.completed_at|timesince }} ago{% endif %}</span></li>
+                        <span class="when">{{ task.completed_at|ago }}</span></li>
                     {% endfor %}
                 </ul>
                 {% else %}

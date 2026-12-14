@@ -17,7 +17,7 @@ span.check.big { cursor: default; }
 .subtask-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); min-width: 0; }
 .subtask-list li:last-child { border-bottom: 0; }
 .subtask-list li i { color: var(--text-3); font-size: 14px; }
-.subtask-list li.done i { color: var(--success); }
+.subtask-list li.done i { color: var(--accent); }   /* same orange tick as finished tasks on the dashboard */
 .subtask-list li a { color: var(--text); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .subtask-list li.done a { color: var(--text-3); text-decoration: line-through; }
 .subtask-list li small { color: var(--text-3); font-size: 12px; white-space: nowrap; }

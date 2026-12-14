@@ -1,4 +1,4 @@
-<li>
+{% load time_tags %}<li>
     <span class="icon {{ a.action }}">
         <i class="fas {% if a.action == 'ban' %}fa-ban{% elif a.action == 'unban' %}fa-unlock{% elif a.action == 'role' %}fa-user-tag{% elif a.action == 'score_add' %}fa-plus{% elif a.action == 'score_remove' %}fa-minus{% elif a.action == 'score_reset' %}fa-undo{% elif a.action == 'username_reset' %}fa-signature{% elif a.action == 'password' %}fa-key{% elif a.action == 'delete' %}fa-trash-alt{% else %}fa-bullhorn{% endif %}"></i>
     </span>
@@ -13,6 +13,6 @@
             {% endif %}
         </div>
         {% if a.details %}<div class="details">{{ a.details }}</div>{% endif %}
-        <div class="when">{{ a.created_at|date:"M d, Y H:i" }} · {{ a.created_at|timesince }} ago</div>
+        <div class="when">{{ a.created_at|date:"M d, Y H:i" }} · {{ a.created_at|ago }}</div>
     </div>
 </li>

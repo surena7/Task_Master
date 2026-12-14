@@ -88,5 +88,4 @@
         });
     });
 
-    console.log('✨ TaskMaster Login template loaded successfully!');
 })();

@@ -388,6 +388,22 @@
             if (!panel.hidden) { var first = panel.querySelector('select'); if (first) first.focus(); }
         });
     }
+    // Phones: the "All / Today / … / Overdue" row scrolls sideways. Fade its right edge while
+    // there is more to see, and bring the chosen view into sight.
+    var views = document.querySelector('.d-views');
+    if (views) {
+        var markMore = function () {
+            views.classList.toggle('more', views.scrollLeft + views.clientWidth < views.scrollWidth - 2);
+        };
+        var on = views.querySelector('a.on');
+        if (on) {
+            var past = on.getBoundingClientRect().right - views.getBoundingClientRect().right;
+            if (past > 0) views.scrollLeft += past + 12;
+        }
+        views.addEventListener('scroll', markMore, { passive: true });
+        window.addEventListener('resize', markMore);
+        markMore();
+    }
     // Changing the sort order applies it right away.
     var sort = document.querySelector('.list-filters select[name="sort"]');
     if (sort) sort.addEventListener('change', function () { sort.form.submit(); });

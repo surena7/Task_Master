@@ -1855,7 +1855,11 @@ class DarkControlsTests(TestCase):
 
     def test_pages_use_dark_form_controls(self):
         user = CustomUser.objects.create_user(email="dark@example.test", password="Xy!12345abc")
-        for url in (reverse("web:home"), reverse("Manager:login"), reverse("Manager:register"), reverse("Manager:password_reset")):
+        # The home page has no form controls; its own stylesheet sets the dark color scheme.
+        self.assertContains(self.client.get(reverse("web:home")), "web/css/home.css")
+        from django.contrib.staticfiles import finders
+        self.assertIn("color-scheme: dark", open(finders.find("web/css/home.css"), encoding="utf-8").read())
+        for url in (reverse("Manager:login"), reverse("Manager:register"), reverse("Manager:password_reset")):
             self.assertContains(self.client.get(url), "dark-controls.css")
         self.client.force_login(user)
         task = Task.objects.create(user=user, title="T", due_date=timezone.now() + timedelta(days=1))
@@ -2710,3 +2714,47 @@ class ErrorPagesTests(TestCase):
         r = self.client.get("/no-such-page/")
         self.assertEqual(r.status_code, 404)
         self.assertTemplateUsed(r, "404.html")
+
+
+@FAST_HASHER
+class SecondAuditTests(TestCase):
+    """Fixes from the second full check (after the ember redesign)."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(email="second@example.test", password="Xy!12345abc")
+
+    def test_failed_signup_leaves_no_message_for_the_next_page(self):
+        self.client.post(reverse("Manager:register"),
+                         {"email": "x@example.test", "password1": "short", "password2": "short"})
+        self.client.force_login(self.user)
+        r = self.client.get(reverse("Manager:dashboard"))
+        self.assertNotIn("Please fix the issues", " ".join(str(m) for m in r.context["messages"]))
+
+    def test_first_task_of_the_day_says_task_not_tasks(self):
+        self.client.force_login(self.user)
+        task = Task.objects.create(user=self.user, title="T", due_date=timezone.now() + timedelta(days=1))
+        r = self.client.post(reverse("Manager:complete_task", args=[task.pk]), follow=True)
+        text = " ".join(str(m) for m in r.context["messages"])
+        self.assertIn("You have completed 1 task today!", text)
+
+    def test_ago_filter(self):
+        from Manager.templatetags.time_tags import ago
+        now = timezone.now()
+        self.assertEqual(ago(now - timedelta(seconds=20)), "just now")
+        self.assertEqual(ago(now - timedelta(minutes=5)), "5\xa0minutes ago")
+        self.assertEqual(ago(None), "")
+
+    def test_profile_handle_can_put_email_on_its_own_line(self):
+        self.client.force_login(self.user)
+        html = self.client.get(reverse("Manager:profile")).content.decode()
+        self.assertIn('<span class="handle-email">second@example.test</span>', html)
+
+    def test_dashboard_marks_scrollable_view_tabs(self):
+        self.client.force_login(self.user)
+        html = self.client.get(reverse("Manager:dashboard")).content.decode()
+        self.assertIn("views.classList.toggle('more'", html)
+
+    def test_login_and_signup_scripts_have_no_debug_logging(self):
+        from django.contrib.staticfiles import finders
+        for name in ("login.js", "signup.js"):
+            self.assertNotIn("console.log", open(finders.find(f"Manager/js/{name}"), encoding="utf-8").read())

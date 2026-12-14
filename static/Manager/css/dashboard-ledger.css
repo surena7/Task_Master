@@ -178,6 +178,12 @@ body.dsh .task-row.done .task-title { color: var(--text-3); text-decoration: lin
     .d-stat-fig { font-size: 30px; line-height: 34px; }
     .d-bar { padding: 12px; }
     .d-views { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+    .d-views::-webkit-scrollbar { display: none; }
+    /* More views off to the right (set by the dashboard script): fade the edge so it reads as scrollable */
+    .d-views.more {
+        -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+        mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+    }
     .d-tools { flex-wrap: wrap; }
     .d-search { flex-basis: 100%; }
     .d-tools select { flex: 1; }
